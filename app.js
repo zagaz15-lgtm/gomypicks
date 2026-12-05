@@ -53,6 +53,19 @@ function load_(json){
   setTimeout(updateBoardDot,0); setTimeout(updateSignBtn,0);
   if(WEEK==null||WEEKAUTO) WEEK=autoHomeWeek();     // same timing as Home: a finished week stays up until Wednesday
   render();
+  if(!window.__gmpReady){ window.__gmpReady=true;     // first load: tell the front door (ends the opening animation), then warm up the other screens
+    try{ if(window.top!==window) window.top.postMessage({pickemReady:1},'*'); }catch(e){}
+    setTimeout(prefetch,800); }
+}
+/* Fetch what the other screens need in the background right after the app opens, so switching to them is instant:
+   ESPN schedules for this week and the weeks on either side, your picks for the pick week, and the message board. */
+function prefetch(){
+  if(!D) return;
+  const ws=[...new Set([WEEK,WEEK-1,WEEK+1,pickWeek()])].filter(w=>D.weeks.indexOf(w)>=0&&!HS[w]);
+  ws.forEach((w,i)=>setTimeout(()=>{ if(!HS[w]) loadSchedule(w); },i*250));
+  setTimeout(()=>{ if(ME&&MYPIN) loadMine(pickWeek()); },300);
+  setTimeout(()=>{ if(!BD) google.script.run.withSuccessHandler(j=>{ if(!BD){ BD=JSON.parse(j); const b=document.getElementById('board'); if(b&&!b.classList.contains('hidden')) drawBoard(); } })
+    .withFailureHandler(()=>{}).getBoard(ME||'',MYPIN||''); },1200);
 }
 function weekMoney(name,uptoWeek){ // running total through uptoWeek (inclusive)
   const m=(D.money||{})[name]||[]; let t=0; for(let i=0;i<uptoWeek&&i<m.length;i++) if(m[i]!=null) t+=m[i]; return t; }
@@ -901,14 +914,17 @@ function choose(gi,val){ const g=D.games[gi]; SEL[g.game]=SEL[g.game]===val?unde
 function changedGames(w){ return D.games.filter(g=>g.week===w&&(SEL[g.game]||'')!==(ORIG[g.game]||'')); }
 function gameLocked(g,sched){ if(g.status&&g.status!=='Not started'&&g.status!=='Not found') return true;
   const ev=(sched||[]).find(e=>e.espnHome===g.espnHome); return !!(ev&&new Date(ev.date).getTime()<=Date.now()); }
+function loadMine(w){                                   // your saved picks for week w (once per week; also prefetched at startup)
+  if(SELWK===w) return; SELWK=w; SEL={}; TBIN=''; MYLOADED=false;
+  google.script.run.withSuccessHandler(j=>{ if(SELWK!==w) return; const r=JSON.parse(j); ORIG=Object.assign({},r.picks); ORIGTB=r.tiebreak||''; SEL=Object.assign({},r.picks,SEL); if(!TBIN) TBIN=ORIGTB; MYLOADED=true; if(TAB==='pick') render(); })
+    .withFailureHandler(e=>{ MYLOADED=true; PMSG=`<span class="moved">⚠️ ${esc(e.message)}</span>`; if(/PIN/.test(e.message)){ MYPIN=''; NEEDPIN=true; try{localStorage.removeItem('pickemPin');}catch(x){} } if(TAB==='pick') render(); })
+    .getMyPicks(w,ME,MYPIN);
+}
 function renderPick(){
   if(!ME) return `<div class="sec who-in" style="text-align:center"><h3>Sign in to make picks</h3><div class="muted" style="font-size:13px">Pick your name and enter your PIN — this phone will remember you.</div>${signinButton('Sign in')}</div>`;
   const w=pickWeek(), gs=D.games.filter(g=>g.week===w), sched=HS[w];
   if(!sched) loadSchedule(w);
-  if(SELWK!==w){ SELWK=w; SEL={}; TBIN=''; MYLOADED=false;
-    google.script.run.withSuccessHandler(j=>{ const r=JSON.parse(j); ORIG=Object.assign({},r.picks); ORIGTB=r.tiebreak||''; SEL=Object.assign({},r.picks,SEL); if(!TBIN) TBIN=ORIGTB; MYLOADED=true; if(TAB==='pick') render(); })
-      .withFailureHandler(e=>{ MYLOADED=true; PMSG=`<span class="moved">⚠️ ${esc(e.message)}</span>`; if(/PIN/.test(e.message)){ MYPIN=''; NEEDPIN=true; try{localStorage.removeItem('pickemPin');}catch(x){} } if(TAB==='pick') render(); })
-      .getMyPicks(w,ME,MYPIN); }
+  loadMine(w);
   if(NEEDPIN) return `<div class="sec who-in"><h3>Enter your PIN</h3><div style="font-size:13px">${esc(ME)}, type your PIN (if your phone fills something in automatically, clear it and type the PIN yourself).</div>
       ${PMSG?`<div style="margin-top:6px;font-size:13px">${PMSG}</div>`:''}
       <input id="pinRetry" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" name="gmp-pin-nofill" data-lpignore="true" data-1p-ignore style="-webkit-text-security:disc;text-security:disc" placeholder="PIN">
