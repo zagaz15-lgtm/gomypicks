@@ -24,12 +24,19 @@
     top: calc(env(safe-area-inset-top, 0px) + var(--gap)); height: 70vh; }
   #probe { position: fixed; top: 0; bottom: 0; left: 0; width: 1px; visibility: hidden; }
   #probeB { position: fixed; bottom: 0; left: 0; width: 1px; height: env(safe-area-inset-bottom, 0px); visibility: hidden; }
+  /* opening animation (intro.js) sits over everything until the app is loaded */
+  #intro { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 50; display: block; background: #05070d; touch-action: none; }
+  #introSkip { position: fixed; z-index: 51; right: 14px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: none;
+    font: 600 13px -apple-system, BlinkMacSystemFont, sans-serif; color: #ffffffcc; background: #0009; border: 1px solid #ffffff40; border-radius: 20px; padding: 8px 14px; }
 </style>
 </head>
 <body>
 <div id="turf"></div>
 <div id="probe"></div><div id="probeB"></div>
 <iframe id="app" title="Go My Picks!" allow="clipboard-write"></iframe>
+<canvas id="intro" aria-label="Go My Picks is loading"></canvas>
+<button id="introSkip" type="button">Skip ›</button>
+<script src="intro.js?v=20261205"></script>
 <script>
   // The app link lives in config.js, so this file can be replaced anytime without re-pasting it.
   const APP_URL = (window.GMP_APP_URL || '').trim();
