@@ -36,7 +36,12 @@
 <iframe id="app" title="Go My Picks!" allow="clipboard-write"></iframe>
 <canvas id="intro" aria-label="Go My Picks is loading"></canvas>
 <button id="introSkip" type="button">Skip ›</button>
-<script src="intro.js?v=20261205"></script>
+<script>
+  // If the animation can't load or start (missing file, old phone), never leave the app covered.
+  function gmpNoIntro() { ['intro', 'introSkip'].forEach(function (id) { var e = document.getElementById(id); if (e) e.remove(); }); }
+  setTimeout(function () { var c = document.getElementById('intro'); if (c && c.width === 300 && c.height === 150) gmpNoIntro(); }, 4000);
+</script>
+<script src="Intro.js?v=20261205" onerror="gmpNoIntro()"></script>
 <script>
   // The app link lives in config.js, so this file can be replaced anytime without re-pasting it.
   const APP_URL = (window.GMP_APP_URL || '').trim();
