@@ -1,10 +1,10 @@
 /* Go My Picks! styles */
   :root{--bg:#f5f6f8;--card:#fff;--ink:#1c2230;--muted:#6b7280;--line:#e3e6eb;--navy:#1F3864;--head:#05070d;--turfA:#2f7a33;--turfB:#2a6e2e;
-        --green:#d4f1dc;--greenInk:#14532d;--yellow:#fff3c4;--gold:#ffe8a3;--red:#c00000;--chip:#eef1f5;color-scheme:light}
+        --green:#d4f1dc;--greenInk:#14532d;--purple:#e9ddff;--purpleInk:#4c1d95;--yellow:#fff3c4;--gold:#ffe8a3;--red:#c00000;--chip:#eef1f5;color-scheme:light}
   @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#111418;--card:#1b2027;--ink:#e8ebef;--muted:#9aa3ad;--line:#2c333c;
-        --navy:#8fb0ff;--head:#030409;--turfA:#215a25;--turfB:#1d4d21;--green:#1e4d2e;--greenInk:#b8f0c8;--yellow:#4a3f12;--gold:#5a4a14;--red:#ff7b7b;--chip:#262c35;color-scheme:dark}}
+        --navy:#8fb0ff;--head:#030409;--turfA:#215a25;--turfB:#1d4d21;--green:#1e4d2e;--greenInk:#b8f0c8;--purple:#3b2a5c;--purpleInk:#dccbff;--yellow:#4a3f12;--gold:#5a4a14;--red:#ff7b7b;--chip:#262c35;color-scheme:dark}}
   :root[data-theme="dark"]{--bg:#111418;--card:#1b2027;--ink:#e8ebef;--muted:#9aa3ad;--line:#2c333c;
-        --navy:#8fb0ff;--head:#030409;--turfA:#215a25;--turfB:#1d4d21;--green:#1e4d2e;--greenInk:#b8f0c8;--yellow:#4a3f12;--gold:#5a4a14;--red:#ff7b7b;--chip:#262c35;color-scheme:dark}
+        --navy:#8fb0ff;--head:#030409;--turfA:#215a25;--turfB:#1d4d21;--green:#1e4d2e;--greenInk:#b8f0c8;--purple:#3b2a5c;--purpleInk:#dccbff;--yellow:#4a3f12;--gold:#5a4a14;--red:#ff7b7b;--chip:#262c35;color-scheme:dark}
   *{box-sizing:border-box}
   /* solid header color all the way to the top edge (status-bar area, overscroll and the iOS edge fade) */
   /* App shell: header stays put, only the content area scrolls */
@@ -42,6 +42,7 @@
   .team .n{font-weight:600}.rec{font-size:11px;font-weight:400;color:var(--muted);margin-left:4px}.moved{color:#c55a11;font-weight:700}.logo{width:24px;height:24px;object-fit:contain;vertical-align:middle}.grid .logo{width:18px;height:18px;margin-right:4px}.team .sp,.team .adj{font-size:13px;color:var(--muted);text-align:right}
   .team .sc{font-weight:700;text-align:right;font-size:17px}
   .team.cover{background:var(--green);color:var(--greenInk)}.team.cover .sp,.team.cover .adj{color:var(--greenInk)}
+  .team.pushd{background:var(--purple);color:var(--purpleInk)}.team.pushd .sp,.team.pushd .adj,.team.pushd .rec{color:var(--purpleInk)}
   .meta{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
   .pill{padding:2px 8px;border-radius:999px;background:var(--chip);font-weight:600}
   .pill.live{background:var(--yellow);color:inherit}.pill.final{background:var(--chip)}
@@ -71,6 +72,7 @@
   :root[data-theme="dark"] .grid td.bad{background:#5a1f26;color:#ffb3bd}
   .grid td.ok{background:var(--green);color:var(--greenInk);font-weight:700}
   .grid td.cov{background:var(--green);color:var(--greenInk)}
+  .grid td.pushd{background:var(--purple);color:var(--purpleInk)}.grid td.pushd .trec{color:var(--purpleInk)}
   .grid tfoot td{font-weight:700}
   .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
   .mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;cursor:pointer}
@@ -78,6 +80,7 @@
   .mini .r .nm{flex:1;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mini .r .s{font-weight:800;font-size:16px}
   .mini .r.cover{background:var(--green);color:var(--greenInk)}
+  .mini .r.pushd{background:var(--purple);color:var(--purpleInk)}
   .mini .ft{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
   .mini .poss{font-size:10px}
   .card.tap{cursor:pointer}

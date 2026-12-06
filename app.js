@@ -170,8 +170,8 @@ function adjOf(g,t){ const sc=t===g.away?g.as:g.hs; if(sc===''||sc==null) return
 function teamRow(g,side){
   const t=side==='a'?g.away:g.home, sc=side==='a'?g.as:g.hs, adj=adjOf(g,t);
   const fav=t!==g.dog?'−'+g.spread:'+'+g.spread;
-  const cov=g.status==='Final'&&g.winner===t;
-  return `<div class="team${cov?' cover':''}"><span>${logo(t)}</span><span class="n">${esc(t)}<span class="rec">(${esc((D.records||{})[t]||'')})</span></span><span class="sp">${g.spread!==''?DKLOCK+fav:''}</span>
+  const cov=g.status==='Final'&&g.winner===t, psh=g.status==='Final'&&g.winner==='Push';
+  return `<div class="team${cov?' cover':psh?' pushd':''}"><span>${logo(t)}</span><span class="n">${esc(t)}<span class="rec">(${esc((D.records||{})[t]||'')})</span></span><span class="sp">${g.spread!==''?DKLOCK+fav:''}</span>
           <span class="sc">${sc===''?'':sc}</span><span class="adj">${adj===''?'':'adj '+adj}</span></div>`;
 }
 function picksVisible(g){ return isStarted(g)||((D&&D.revealed)||[]).indexOf(g.week)>=0; }   // kicked off, or the full league sheet was imported
@@ -197,7 +197,7 @@ function gameCard(g){
 }
 function miniCard(g){
   const fin=g.status==='Final', gi=D.games.indexOf(g);
-  const row=(t,sc)=>`<div class="r${fin&&g.winner===t?' cover':''}">${logo(t)}<span class="nm">${esc(t)}</span><span class="s">${sc===''?'':sc}</span></div>`;
+  const row=(t,sc)=>`<div class="r${fin&&g.winner===t?' cover':fin&&g.winner==='Push'?' pushd':''}">${logo(t)}<span class="nm">${esc(t)}</span><span class="s">${sc===''?'':sc}</span></div>`;
   const st=fin?esc('Final'):isLive(g.status)?esc(g.status):(g.spread!==''?(()=>{ const f=g.dog===g.home?g.away:g.home; return DKLOCK+`<span class="dkfav">${logo(f)}${esc((D.abbrs||{})[f]||f)} −${g.spread}</span>`; })():'');
   return `<div class="mini" onclick="openGame(${gi})">${row(g.away,g.as)}${row(g.home,g.hs)}
     <div class="ft"><span class="${isLive(g.status)?'moved':''}">${st}</span><span>›</span></div></div>`;
@@ -276,9 +276,9 @@ function gridView(gs){
   shown.forEach(g=>{
     const pm=D.pickMap[WEEK+'|'+g.game]||{}, fin=g.status==='Final';
     [['a',g.away,g.as,adjOf(g,g.away)],['h',g.home,g.hs,adjOf(g,g.home)]].forEach(([s,t,sc,adj])=>{
-      const cov=fin&&g.winner===t;
-      h+=`<tr class="${s==='h'?'home':''}"><td class="stick tcell${cov?' cov':''}">${logo(t)}<span class="tn">${esc(t)}<span class="trec">${(D.records||{})[t]?'('+esc(D.records[t])+')':''}</span></span></td><td class="${cov?'cov':''}">${t!==g.dog?'−'+g.spread:''}</td>
-          <td class="${cov?'cov':''}">${sc}</td><td class="${cov?'cov':''}">${adj}</td>`+
+      const cov=fin&&g.winner===t, hc=cov?'cov':(fin&&g.winner==='Push'?'pushd':'');   // pushed game: both teams light purple
+      h+=`<tr class="${s==='h'?'home':''}"><td class="stick tcell ${hc}">${logo(t)}<span class="tn">${esc(t)}<span class="trec">${(D.records||{})[t]?'('+esc(D.records[t])+')':''}</span></span></td><td class="${hc}">${t!==g.dog?'−'+g.spread:''}</td>
+          <td class="${hc}">${sc}</td><td class="${hc}">${adj}</td>`+
         ppl.map(n=>{const p=pm[n]; let m=p===t?'X':(p==='Push'?'PUSH':''); const ok=fin&&((m==='X'&&g.winner===t)||(m==='PUSH'&&g.winner==='Push'));
           return `<td class="${ok?'ok':''}">${m}</td>`;}).join('')+'</tr>';
     });
