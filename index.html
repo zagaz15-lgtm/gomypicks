@@ -65,9 +65,19 @@
   let bottomPad = 0;
   function sendSize() { if (appWin) appWin.postMessage({ pickemVH: frame.clientHeight, pickemBottom: bottomPad }, '*'); }
 
+  // Sign-in is kept here, on the home-screen page, because iPhones often clear what the inner app page saves.
+  // Only the app inside this page (Google's Apps Script frame) can save or receive it.
+  const fromApp = function (e) { return e.source === appWin && /(\.googleusercontent\.com|script\.google\.com)$/.test(e.origin); };
+  function savedLogin() { try { return JSON.parse(localStorage.getItem('gmpLogin') || 'null'); } catch (x) { return null; } }
+  window.addEventListener('message', function (e) {
+    if (e.data && 'pickemLogin' in e.data && fromApp(e)) {
+      try { if (e.data.pickemLogin && e.data.pickemLogin.me) localStorage.setItem('gmpLogin', JSON.stringify(e.data.pickemLogin)); else localStorage.removeItem('gmpLogin'); } catch (x) {}
+    }
+  });
   window.addEventListener('message', function (e) {
     if (e.data && e.data.pickemHead) {
       appWin = e.source;
+      const s = savedLogin(); if (s && s.me && fromApp(e)) { try { appWin.postMessage({ pickemSavedLogin: s }, e.origin); } catch (x) {} }
       document.documentElement.style.setProperty('--edge', e.data.pickemHead);
       document.querySelector('meta[name="theme-color"]').setAttribute('content', e.data.pickemHead);
       layout();

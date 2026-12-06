@@ -2,6 +2,13 @@
 window.__gmpStarted=true;
 
 if(window.top!==window) document.documentElement.classList.add('emb');
+// Remember the sign-in at the home-screen page too: iPhones often wipe what this inner page saves, the front door keeps it.
+function syncLogin(){ try{ if(window.top!==window) window.top.postMessage({pickemLogin:ME?{me:ME,pin:MYPIN||''}:null},'*'); }catch(e){} }
+window.addEventListener('message',function(e){
+  if(e.data&&e.data.pickemSavedLogin&&e.source===window.top&&!ME){ const s=e.data.pickemSavedLogin;
+    if(s.me){ ME=String(s.me); MYPIN=String(s.pin||''); try{ localStorage.setItem('pickemMe',ME); localStorage.setItem('pickemPin',MYPIN); }catch(x){}
+      try{ updateSignBtn(); }catch(x){} if(typeof D!=='undefined'&&D){ SELWK=null; try{ render(); }catch(x){} } } }
+});
 window.addEventListener('message',function(e){ if(e.data&&e.data.pickemVH){ const r=document.documentElement;
   if(e.data.pickemBottom!=null) r.style.setProperty('--bpad',(Number(e.data.pickemBottom)+8)+'px');
   r.style.setProperty('--vh',e.data.pickemVH+'px'); r.classList.add('shell'); if(typeof layout==='function'&&D) layout(); }});
@@ -899,7 +906,7 @@ setInterval(()=>{ if(TAB==='home') tick(); },1000);
 /* ---------- Picks entry ---------- */
 let ME=null, MYPIN='', SEL={}, ORIG={}, ORIGTB='', SELWK=null, TBIN='', PMSG='', MYLOADED=false, NEEDPIN=false;
 function retryPin(){ const p=(document.getElementById('pinRetry').value||'').trim(); if(!p) return; MYPIN=p; NEEDPIN=false; PMSG='';
-  try{localStorage.setItem('pickemPin',p);}catch(e){} SELWK=null; render(); }
+  try{localStorage.setItem('pickemPin',p);}catch(e){} syncLogin(); SELWK=null; render(); }
 try{ ME=localStorage.getItem('pickemMe'); MYPIN=localStorage.getItem('pickemPin')||''; }catch(e){}
 function pushSVG(){return `<span class="pushicon" role="img" aria-label="Push"></span>`;}
 function pickWeek(){ return homeWeek(); }
@@ -908,8 +915,8 @@ function inkOn(hex){ const m=hex.replace('#',''); if(m.length<6) return '#fff'; 
   const lin=v=>v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4); const L=0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b); return L>0.4?'#111418':'#ffffff'; }
 function myPin(){ const b=(D.bookies||[]).find(x=>x.name===ME); return !!(b&&b.pinRequired); }
 function setMe(){ const n=document.getElementById('meSel').value, p=(document.getElementById('mePin')||{}).value||'';
-  if(!n) return; ME=n; MYPIN=p; try{localStorage.setItem('pickemMe',n);localStorage.setItem('pickemPin',p);}catch(e){} SEL={}; SELWK=null; render(); }
-function switchMe(){ NEEDPIN=false; PMSG=''; MYPIN=''; try{localStorage.removeItem('pickemPin');}catch(e){} ME=null; SEL={}; SELWK=null; try{localStorage.removeItem('pickemMe');}catch(e){} render(); }
+  if(!n) return; ME=n; MYPIN=p; try{localStorage.setItem('pickemMe',n);localStorage.setItem('pickemPin',p);}catch(e){} syncLogin(); SEL={}; SELWK=null; render(); }
+function switchMe(){ NEEDPIN=false; PMSG=''; MYPIN=''; try{localStorage.removeItem('pickemPin');}catch(e){} ME=null; SEL={}; SELWK=null; try{localStorage.removeItem('pickemMe');}catch(e){} syncLogin(); render(); }
 function choose(gi,val){ const g=D.games[gi]; SEL[g.game]=SEL[g.game]===val?undefined:val; PMSG=''; render(); }
 function changedGames(w){ return D.games.filter(g=>g.week===w&&(SEL[g.game]||'')!==(ORIG[g.game]||'')); }
 function gameLocked(g,sched){ if(g.status&&g.status!=='Not started'&&g.status!=='Not found') return true;
@@ -917,7 +924,7 @@ function gameLocked(g,sched){ if(g.status&&g.status!=='Not started'&&g.status!==
 function loadMine(w){                                   // your saved picks for week w (once per week; also prefetched at startup)
   if(SELWK===w) return; SELWK=w; SEL={}; TBIN=''; MYLOADED=false;
   google.script.run.withSuccessHandler(j=>{ if(SELWK!==w) return; const r=JSON.parse(j); ORIG=Object.assign({},r.picks); ORIGTB=r.tiebreak||''; SEL=Object.assign({},r.picks,SEL); if(!TBIN) TBIN=ORIGTB; MYLOADED=true; if(TAB==='pick') render(); })
-    .withFailureHandler(e=>{ MYLOADED=true; PMSG=`<span class="moved">⚠️ ${esc(e.message)}</span>`; if(/PIN/.test(e.message)){ MYPIN=''; NEEDPIN=true; try{localStorage.removeItem('pickemPin');}catch(x){} } if(TAB==='pick') render(); })
+    .withFailureHandler(e=>{ MYLOADED=true; PMSG=`<span class="moved">⚠️ ${esc(e.message)}</span>`; if(/PIN/.test(e.message)){ MYPIN=''; NEEDPIN=true; try{localStorage.removeItem('pickemPin');}catch(x){} syncLogin(); } if(TAB==='pick') render(); })
     .getMyPicks(w,ME,MYPIN);
 }
 function renderPick(){
@@ -1007,12 +1014,12 @@ function doSignin(){
   if(!n){ SMSG='<span class="moved">Choose your name first.</span>'; drawSignin(); return; }
   SBUSY=true; SMSG=''; drawSignin();
   google.script.run.withSuccessHandler(j=>{ SBUSY=false; const r=JSON.parse(j); ME=n; MYPIN=p; BADMIN=!!r.admin; NEEDPIN=false; SEL={}; SELWK=null;
-      try{ localStorage.setItem('pickemMe',n); localStorage.setItem('pickemPin',p); }catch(e){}
+      try{ localStorage.setItem('pickemMe',n); localStorage.setItem('pickemPin',p); }catch(e){} syncLogin();
       updateSignBtn(); closeSignin(); const f=SIGNAFTER; SIGNAFTER=null; if(f) f(); else if(TAB==='pick') render(); })
     .withFailureHandler(e=>{ SBUSY=false; SMSG=`<span class="moved">⚠️ ${esc(e.message)}</span>`; drawSignin(); })
     .boardWhoAmI(n,p);
 }
-function signOut(){ ME=null; MYPIN=''; BADMIN=false; SEL={}; SELWK=null; NEEDPIN=false; try{ localStorage.removeItem('pickemMe'); localStorage.removeItem('pickemPin'); }catch(e){}
+function signOut(){ ME=null; MYPIN=''; BADMIN=false; SEL={}; SELWK=null; NEEDPIN=false; try{ localStorage.removeItem('pickemMe'); localStorage.removeItem('pickemPin'); }catch(e){} syncLogin();
   updateSignBtn(); drawSignin(); if(TAB==='pick') render(); if(!document.getElementById('board').classList.contains('hidden')) drawBoard(); }
 /* ---------- message board ---------- */
 let BF={q:'',author:'',type:'',range:'',from:'',to:'',photo:false,file:false,replies:false}, BFOPEN=false;
