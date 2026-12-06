@@ -1406,14 +1406,14 @@ function drawGuests(){
       <div class="muted" style="font-size:12px;margin-top:4px">First, last and phone are required; email and the note are optional. The sheet name fills in as first name + last initial; change it if you like.</div>
       <input type="text" placeholder="Note for the commissioner (optional)" value="${esc(GNOTE)}" oninput="GNOTE=this.value" maxlength="200" autocomplete="off" style="margin-top:6px">
       <button class="gobtn" id="greq" ${GBUSY||!gReady()?'disabled':''} onclick="guestCall('requestGuest',Object.assign({},GNEW,{sheet:(GSHEETED?GNEW.sheet.trim():'')||gSheetGuess()}),GNOTE)">${GBUSY?'Sending…':'Request access'}</button>
-      <div class="foot">You'll be their sponsor. Once approved, their PIN shows below — send them the app link and their PIN.</div></div>`;
+      <div class="foot">You'll be their sponsor. Once approved, their PIN is the last 4 digits of their phone (it also shows below) — send them the app link.</div></div>`;
     const mine=(GMY&&GMY.mine)||[];
     h+=`<div class="sec"><h3 style="margin:0 0 6px">Your guests</h3>${GMY?(mine.length?mine.map(g=>`<div class="grow2">${gWho(g)}${st(g.status)}${g.pin?`<span class="gpinv">PIN <b>${esc(g.pin)}</b></span>`:''}</div>`).join(''):'<div class="muted" style="font-size:13px">None yet.</div>'):spinner('Loading…',1)}</div>`;
     if(GMY&&GMY.admin){
       h+=`<div class="sec"><h3 style="margin:0 0 6px">Requests waiting (admin)</h3>${GMY.pending.length?GMY.pending.map((g,i)=>`<div class="grow2"><div>${gWho(g)} <span class="muted">· from ${esc(g.sponsor||'?')}</span>${g.note?`<div class="muted" style="font-size:12px">${esc(g.note)}</div>`:''}</div>
           <span class="gacts"><button class="gchip on" ${GBUSY?'disabled':''} onclick="guestCall('decideGuest',GMY.pending[${i}].name,true)">Approve</button><button class="gchip" ${GBUSY?'disabled':''} onclick="guestCall('decideGuest',GMY.pending[${i}].name,false)">Decline</button></span></div>`).join(''):'<div class="muted" style="font-size:13px">No requests waiting.</div>'}</div>`;
       const all=GMY.all||[];
-      if(all.length) h+=`<div class="sec"><h3 style="margin:0 0 6px">All guests</h3>${all.map(g=>`<div class="grow2">${gWho(g)}${st(g.status)}<span class="muted" style="font-size:12px">${g.sponsor?'sponsor '+esc(g.sponsor):'added by you'}</span>${g.pin?`<span class="gpinv">PIN <b>${esc(g.pin)}</b></span>`:''}</div>`).join('')}<div class="foot">Add one yourself on the Guests tab of the spreadsheet: fill in First, Last, Sheet Name, Phone and Email, and set Status to Active (a PIN is made for you).</div></div>`;
+      if(all.length) h+=`<div class="sec"><h3 style="margin:0 0 6px">All guests</h3>${all.map(g=>`<div class="grow2">${gWho(g)}${st(g.status)}<span class="muted" style="font-size:12px">${g.sponsor?'sponsor '+esc(g.sponsor):'added by you'}</span>${g.pin?`<span class="gpinv">PIN <b>${esc(g.pin)}</b></span>`:''}</div>`).join('')}<div class="foot">Add one yourself on the Guests tab of the spreadsheet: fill in First, Last, Phone (Sheet Name and Email optional), and set Status to Active — their PIN is the last 4 of their phone.</div></div>`;
     }
   }
   if(GMSG) h+=`<div class="sec" style="font-size:13px">${GMSG}</div>`;
