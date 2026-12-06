@@ -60,6 +60,7 @@ function load_(json){
   setTimeout(updateBoardDot,0); setTimeout(updateSignBtn,0);
   if(WEEK==null||WEEKAUTO) WEEK=autoHomeWeek();     // same timing as Home: a finished week stays up until Wednesday
   render();
+  addGuestMenu();
   if(!window.__gmpReady){ window.__gmpReady=true;     // first load: tell the front door (ends the opening animation), then warm up the other screens
     try{ if(window.top!==window) window.top.postMessage({pickemReady:1},'*'); }catch(e){}
     setTimeout(prefetch,800); }
@@ -75,6 +76,7 @@ function prefetch(){
     .withFailureHandler(()=>{}).getBoard(ME||'',MYPIN||''); },1200);
 }
 function weekMoney(name,uptoWeek){ // running total through uptoWeek (inclusive)
+  if(isGuest(name)){ let t=0; D.weeks.forEach(w=>{ if(w<=uptoWeek) t+=guestMoney(name,w)||0; }); return t; }
   const m=(D.money||{})[name]||[]; let t=0; for(let i=0;i<uptoWeek&&i<m.length;i++) if(m[i]!=null) t+=m[i]; return t; }
 // Push / HTC money for one person in one week: correct push +$85, missed push −$5 (shot), Hind Tit Club −$5.
 // The sheet's weekly amount already includes these, so "week money" below is the sheet amount minus this.
@@ -84,10 +86,45 @@ function pushHtcMoney(name,wk){
   if(weekFinal(wk)&&D.picks.some(p=>p[0]===wk&&p[1]===name)&&(D.wkPts[wk+'|'+name]||0)<=3) t-=5;
   return t;
 }
-function sheetMoney(name,wk){ const v=((D.money||{})[name]||[])[wk-1]; return v==null?null:v; }
+/* ---------- Friends & Family guests ----------
+   Guests play with the league's games and spreads but are kept apart from it. Their weekly winner, money, pushes,
+   HTC and toilet shots follow the league's rules exactly (simulated $), worked out here from their picks:
+   week winner +$85, everyone else who played −$5; correct push +$85, missed push −$5 (and a 🥃); 3 points or fewer
+   = HTC (−$5 and a shot); a missed pick in a week they played = a toilet shot 🚽. A week they sat out costs nothing. */
+let GRP=null;                                            // which people the views show: 'league' | 'guests' | 'all'
+function gNames(){ return ((D&&D.guests)||[]).map(g=>g.name); }
+function isGuest(n){ return !!n&&gNames().indexOf(n)>=0; }
+function hasGuests(){ return gNames().length>0; }
+function grp(){ if(!hasGuests()) return 'league'; if(GRP) return GRP; let v=null; try{ v=localStorage.getItem('gmpGroup'); }catch(e){} return v||(isGuest(ME)?'all':'league'); }
+function setGroup(g){ GRP=g; try{ localStorage.setItem('gmpGroup',g); }catch(e){} GSEL=new Set(); render(); }
+function people(){ const g=grp(); return g==='guests'?gNames():g==='all'?D.players.concat(gNames()):D.players; }
+function grpChip(){ if(!hasGuests()) return ''; const g=grp();
+  return `<div class="grpseg" role="group" aria-label="Show">${[['league','League'],['guests','Friends & Family'],['all','Everyone']].map(([k,l])=>`<button class="${g===k?'on':''}" onclick="setGroup('${k}')">${l}</button>`).join('')}</div>`; }
+function gtag(n){ return isGuest(n)?' <span class="gtag" title="Friends & Family guest">F&amp;F</span>':''; }
+function played(n,w){ return D.picks.some(p=>p[0]===w&&p[1]===n); }
+const GWK={};                                            // per-render cache of guest week results
+function guestWeek(w){
+  const key=w+'|'+D.picks.length; if(GWK[w]&&GWK[w].key===key) return GWK[w];
+  const ppl=gNames().filter(n=>played(n,w)), fin=weekFinal(w);
+  const tg=D.games.find(g=>g.week===w&&g.tb), tot=(tg&&tg.status==='Final'&&tg.as!==''&&tg.hs!=='')?Number(tg.as)+Number(tg.hs):null;
+  let best=null,bs=-1e9;
+  ppl.forEach(n=>{ const pts=D.wkPts[w+'|'+n]||0, tb=(D.tiebreak[n]||[])[w-1];
+    const sc=pts*1000-(tot==null?0:(tb==null?999:Math.abs(Number(tb)-tot))); if(sc>bs){bs=sc;best=n;} });
+  return GWK[w]={key,players:ppl,final:fin,winner:fin?best:null,leader:best};
+}
+function guestMoney(n,w){                                // like one cell of the league's "Amount Won/Lost" row
+  if(!played(n,w)) return null;
+  let push=0,settled=0;
+  D.games.filter(g=>g.week===w&&g.status==='Final').forEach(g=>{ if(((D.pickMap[w+'|'+g.game]||{})[n])==='Push'){ settled++; push+=g.winner==='Push'?85:-5; } });
+  const gw=guestWeek(w);
+  if(!gw.final) return settled?push:null;
+  return (gw.winner===n?85:-5)+((D.wkPts[w+'|'+n]||0)<=3?-5:0)+push;
+}
+function guestWeeksWon(n){ return D.weeks.filter(w=>guestWeek(w).winner===n).length; }
+function sheetMoney(name,wk){ if(isGuest(name)) return guestMoney(name,wk); const v=((D.money||{})[name]||[])[wk-1]; return v==null?null:v; }
 function winLoseMoney(name,wk){ const v=sheetMoney(name,wk); return v==null?null:v-pushHtcMoney(name,wk); }
 function sumWeeks(f,name,upto){ let t=0; for(let w=1;w<=upto;w++){ if(sheetMoney(name,w)!=null) t+=f(name,w)||0; } return t; }
-function thisWeekMoney(name,wk){ const m=(D.money||{})[name]||[]; const v=m[wk-1]; return v==null?null:v; }
+function thisWeekMoney(name,wk){ if(isGuest(name)) return guestMoney(name,wk); const m=(D.money||{})[name]||[]; const v=m[wk-1]; return v==null?null:v; }
 function tab(t){TAB=t;document.getElementById('scroller').scrollTop=0;try{window.scrollTo(0,0);}catch(e){}[['tHome','home'],['tPick','pick'],['tWeek','week'],['tStand','stand'],['tPush','push'],['tHtc','htc']].forEach(([id,k])=>document.getElementById(id).className=t===k?'on':'');render();}
 function setWeek(d){const i=D.weeks.indexOf(WEEK)+d; if(i>=0&&i<D.weeks.length){WEEK=D.weeks[i]; WEEKAUTO=(WEEK===autoHomeWeek()); render();}}
 function setView(v){VIEW=v;try{localStorage.setItem('pickemView',v);}catch(e){}render();}
@@ -114,7 +151,7 @@ function renderWeek(){
         <button class="${VIEW==='cards'?'on':''}" onclick="setView('cards')">Cards</button>
         <button class="${VIEW==='grid'?'on':''}" onclick="setView('grid')">Sheet</button>
         <button class="${VIEW==='board'?'on':''}" onclick="setView('board')">Scores</button></div></div>`;
-  if(VIEW==='games'||VIEW==='cards') h+=byeLine(WEEK);
+  if(VIEW==='games'||VIEW==='cards') h+=grpChip()+byeLine(WEEK);
   if(VIEW==='games') h+=gs.map(gameCard).join('');
   if(VIEW==='cards') h+='<div class="cards">'+gs.map(miniCard).join('')+'</div>';
   if(VIEW==='grid') h+=gridView(gs);
@@ -141,7 +178,7 @@ function picksVisible(g){ return isStarted(g)||((D&&D.revealed)||[]).indexOf(g.w
 function isStarted(g){return !!g.status&&g.status!=='Not started'&&g.status!=='Not found';}
 function pickGroups(g){
   const pm=D.pickMap[g.week+'|'+g.game]||{}; const grp={a:[],h:[],p:[],n:[]};
-  D.players.forEach(n=>{const p=pm[n]; if(p===g.away)grp.a.push(n); else if(p===g.home)grp.h.push(n); else if(p==='Push')grp.p.push(n); else if(p)grp.n.push(n);});
+  people().forEach(n=>{const p=pm[n]; if(p===g.away)grp.a.push(n); else if(p===g.home)grp.h.push(n); else if(p==='Push')grp.p.push(n); else if(p)grp.n.push(n);});
   return grp;
 }
 function dkText(g){
@@ -215,14 +252,14 @@ function toggleGsel(n){ if(GSEL.has(n)) GSEL.delete(n); else GSEL.add(n); render
 function clearGsel(){ GSEL.clear(); render(); }
 function toggleGselPanel(){ GSELOPEN=!GSELOPEN; render(); }
 function gridView(gs){
-  const bkn=bookieName(WEEK), ppl=GSEL.size?D.players.filter(n=>GSEL.has(n)):D.players;
+  const all=people(), bkn=bookieName(WEEK), ppl=GSEL.size?all.filter(n=>GSEL.has(n)):all;
   const sel=[...GSEL];
   if(!HS[WEEK]) loadSchedule(WEEK);
   const shown=filterGames(gs);
   const sets=[...new Set(gs.map(gameSetOf).filter(Boolean))];
-  let h=`<div class="gsel"><button class="gselbtn${GSEL.size?' on':''}" onclick="GFOPEN=false;toggleGselPanel()">👥${GFULL?(GSEL.size?' '+GSEL.size:''):' '+(GSEL.size?esc(sel.slice(0,3).join(', '))+(sel.length>3?' +'+(sel.length-3):''):'People')} <span class="caret">${GSELOPEN?'▴':'▾'}</span></button>
+  let h=grpChip()+`<div class="gsel"><button class="gselbtn${GSEL.size?' on':''}" onclick="GFOPEN=false;toggleGselPanel()">👥${GFULL?(GSEL.size?' '+GSEL.size:''):' '+(GSEL.size?esc(sel.slice(0,3).join(', '))+(sel.length>3?' +'+(sel.length-3):''):'People')} <span class="caret">${GSELOPEN?'▴':'▾'}</span></button>
     ${GSEL.size?`<button class="gchip clr" onclick="clearGsel()">✕ Show all</button>`:''}
-    ${GSELOPEN?`<div class="gselpanel"><div class="gselgrid">${D.players.map((n,i)=>`<label class="gselopt"><input type="checkbox" ${GSEL.has(n)?'checked':''} onchange="toggleGsel(D.players[${i}])"> ${esc(n)}</label>`).join('')}</div>
+    ${GSELOPEN?`<div class="gselpanel"><div class="gselgrid">${all.map((n,i)=>`<label class="gselopt"><input type="checkbox" ${GSEL.has(n)?'checked':''} onchange="toggleGsel(people()[${i}])"> ${esc(n)}${gtag(n)}</label>`).join('')}</div>
       <div class="gselfoot"><a href="#" onclick="clearGsel();return false;">Clear</a><button class="gchip on" onclick="toggleGselPanel()">Done</button></div></div>`:''}
     <button class="gselbtn${GF!=='all'?' on':''}" onclick="toggleGFPanel()">🏈${GFULL?(GF!=='all'?' •':''):' '+esc(gfLabel())} <span class="caret">${GFOPEN?'▴':'▾'}</span></button>
     ${GF!=='all'?`<button class="gchip clr" onclick="setGF('all')">✕</button>`:''}
@@ -234,7 +271,7 @@ function gridView(gs){
       <div class="gflbl">Games</div><div class="gselgrid">${gs.map((g,i)=>`<label class="gselopt"><input type="checkbox" ${GFSEL.has(g.game)?'checked':''} onchange="toggleGFgame(GFGAMES[${i}])"> ${esc((D.abbrs||{})[g.away]||g.away)} @ ${esc((D.abbrs||{})[g.home]||g.home)}</label>`).join('')}</div>
       <div class="gselfoot"><a href="#" onclick="setGF('all');return false;">Show all</a><button class="gchip on" onclick="toggleGFPanel()">Done</button></div></div>`:''}</div>`;
   GFSETS=sets; GFGAMES=gs.map(g=>g.game);
-  h+=`<div class="gridwrap"><table class="grid" style="--gz:${GZOOM}"><thead>`+'<tr><th class="stick">Team</th><th class="dkth" title="Locked DraftKings line">'+DKLOCK+'</th><th>Score</th><th>Adj</th>'+ppl.map(n=>`<th>${n===bkn?'★ ':''}${esc(n)}</th>`).join('')+'</tr></thead><tbody>';
+  h+=`<div class="gridwrap"><table class="grid" style="--gz:${GZOOM}"><thead>`+'<tr><th class="stick">Team</th><th class="dkth" title="Locked DraftKings line">'+DKLOCK+'</th><th>Score</th><th>Adj</th>'+ppl.map(n=>`<th class="${isGuest(n)?'gcol':''}">${n===bkn?'★ ':''}${esc(n)}${isGuest(n)?'<br><span class="gtag">F&amp;F</span>':''}</th>`).join('')+'</tr></thead><tbody>';
   if(!shown.length) h+=`<tr><td class="stick muted" colspan="${4+ppl.length}">No games match this filter yet.</td></tr>`;
   shown.forEach(g=>{
     const pm=D.pickMap[WEEK+'|'+g.game]||{}, fin=g.status==='Final';
@@ -273,11 +310,11 @@ function maxPts(n,w){
 }
 function boardView(){
   const race=(D.contention||{})[WEEK]||{};
-  const rows=D.players.map(n=>({n,mx:race[n]?race[n].max:maxPts(n,WEEK),alive:race[n]?race[n].alive:null,wk:D.wkPts[WEEK+'|'+n]||0,tb:(D.tiebreak[n]||[])[WEEK-1],yr:(D.wkPts[WEEK+'|'+n]||0)+prevPts(n),m:weekMoney(n,WEEK)}))
+  const rows=people().map(n=>({n,mx:race[n]?race[n].max:maxPts(n,WEEK),alive:race[n]?race[n].alive:null,wk:D.wkPts[WEEK+'|'+n]||0,tb:(D.tiebreak[n]||[])[WEEK-1],yr:(D.wkPts[WEEK+'|'+n]||0)+prevPts(n),m:weekMoney(n,WEEK)}))
     .sort((a,b)=>b.wk-a.wk||b.yr-a.yr);
   const max=rows.length?rows[0].wk:0, done=weekFinal(WEEK);
-  return `<div class="card scorestbl"><table><thead><tr><th class="l">Name</th><th>Wk ${WEEK}</th><th title="Most points still possible this week">Max</th><th>TB</th><th>Year</th><th>$ to date</th></tr></thead><tbody>`+
-    rows.map(r=>`<tr class="${r.wk===max&&max>0?'top':''}"><td class="l">${esc(r.n)}${r.n===bookieName(WEEK)?' <span title="Bookie">★</span>':''}</td><td class="${weekFinal(WEEK)&&r.wk<=3?'neg':''}"><b>${r.wk}</b>${weekFinal(WEEK)&&r.wk<=3?' HTC':''}</td><td class="${done?'':((r.alive!=null?r.alive:r.mx>=max)?'alive':'outrun')}">${r.mx}</td><td>${r.tb==null?'':r.tb}</td><td>${r.yr}</td><td>${money(r.m)}</td></tr>`).join('')+
+  return grpChip()+`<div class="card scorestbl"><table><thead><tr><th class="l">Name</th><th>Wk ${WEEK}</th><th title="Most points still possible this week">Max</th><th>TB</th><th>Year</th><th>$ to date</th></tr></thead><tbody>`+
+    rows.map(r=>`<tr class="${r.wk===max&&max>0?'top':''}"><td class="l">${esc(r.n)}${gtag(r.n)}${r.n===bookieName(WEEK)?' <span title="Bookie">★</span>':''}</td><td class="${weekFinal(WEEK)&&r.wk<=3?'neg':''}"><b>${r.wk}</b>${weekFinal(WEEK)&&r.wk<=3?' HTC':''}</td><td class="${done?'':((r.alive!=null?r.alive:r.mx>=max)?'alive':'outrun')}">${r.mx}</td><td>${r.tb==null?'':r.tb}</td><td>${r.yr}</td><td>${money(r.m)}</td></tr>`).join('')+
     '</tbody></table>'+(done?'':`<div class="foot" style="text-align:left;margin:6px 10px 8px"><b>Max</b> = most points still possible this week if every remaining game goes their way. <b>Green</b> = can still win or tie for the week (it checks everyone’s actual picks, so a rival who picked the same side gains too); <s>struck through</s> = can’t catch the leader.</div>`)+'</div>';
 }
 function cupSVG(){return '<img class="champcup" src="'+CHAMP_CUP+'" alt="The champion\u2019s cup">';}
@@ -291,18 +328,40 @@ const LOSER_CUP='data:image/webp;base64,UklGRr4nAABXRUJQVlA4WAoAAAAQAAAAbwAA7wAA
 function isNoPick(v){ return !v||/^(no ?pick|none|n\/?a|np|-+)$/i.test(String(v).trim()); }
 function missedPicks(n,w){ return D.games.filter(g=>{ if(g.week!==w||!isStarted(g)) return false; const pm=D.pickMap[w+'|'+g.game]||{};
   return Object.keys(pm).some(k=>!isNoPick(pm[k]))&&isNoPick(pm[n]); }); }
-function toiletWeeks(n){ return D.weeks.filter(w=>missedPicks(n,w).length>0); }
+function toiletWeeks(n){ const g=isGuest(n); return D.weeks.filter(w=>(!g||played(n,w))&&missedPicks(n,w).length>0); }
+// One standings row for anyone: league members from the official sheet, guests worked out from their picks.
+function standRow(n){
+  const r=D.standings.find(x=>x[1]===n);
+  if(r&&!isGuest(n)) return {n,pts:Number(r[2])||0,won:r[4],money:r[5],push:Number(r[6])||0,htc:Number(r[7])||0};
+  const push=D.picks.filter(p=>p[1]===n&&p[3]==='Push'&&p[4]===0).length;
+  const htc=D.weeks.filter(w=>weekFinal(w)&&played(n,w)&&(D.wkPts[w+'|'+n]||0)<=3).length;
+  return {n,pts:D.yrPts[n]||0,won:guestWeeksWon(n),money:weekMoney(n,99),push,htc};
+}
 function renderStand(){
+  if(grp()!=='league') return renderStandMixed();
   const S=D.standings; let pod='';
   if(S.length){ const top=S[0][2], bot=S[S.length-1][2];
     const leaders=S.filter(r=>r[2]===top).map(r=>r[1]), losers=S.filter(r=>r[2]===bot).map(r=>r[1]);
     pod=`<div class="podium"><div class="pod"><div class="lbl">🏆 Current #1</div>${cupSVG()}<div class="nm">${esc(leaders.join(' & '))}</div><div class="pts">${top} pts</div></div>
       <div class="pod last"><div class="lbl">Last place</div>${loserSVG()}<div class="nm">${esc(losers.join(' & '))}</div><div class="pts">${bot} pts</div></div></div>`; }
-  return pod+`<div class="card standtbl" style="margin-bottom:0"><table><thead><tr><th>#</th><th class="l">Name</th><th>Pts</th><th>Behind</th><th>Wks Won</th><th>Won/Lost</th><th>Total shots</th><th title="Missed-push shots">🥃</th><th title="Toilet shots (missed picks)">🚽</th><th title="Hind Tit Club entries — one shot each">HTC</th></tr></thead><tbody>`+
+  return grpChip()+pod+`<div class="card standtbl" style="margin-bottom:0"><table><thead><tr><th>#</th><th class="l">Name</th><th>Pts</th><th>Behind</th><th>Wks Won</th><th>Won/Lost</th><th>Total shots</th><th title="Missed-push shots">🥃</th><th title="Toilet shots (missed picks)">🚽</th><th title="Hind Tit Club entries — one shot each">HTC</th></tr></thead><tbody>`+
     D.standings.map(r=>`<tr class="${r[3]===0?'top':''}"><td>${r[0]}</td><td class="l">${esc(r[1])}</td><td><b>${r[2]}</b></td><td>${r[3]===0?'—':'−'+Math.abs(r[3])}</td><td>${r[4]}</td><td>${money(r[5])}</td><td><b>${(()=>{const t=(Number(r[6])||0)+toiletWeeks(r[1]).length+(Number(r[7])||0);return t?t:'';})()}</b></td><td>${r[6]?r[6]:''}</td><td>${(()=>{const t=toiletWeeks(r[1]).length;return t?t:'';})()}</td><td>${r[7]?r[7]:''}</td></tr>`).join('')+
     `</tbody></table><div class="foot" style="margin:10px 8px 14px">1 point per correct pick, 2 for a correct push · Week winner +$85, others −$5 · Correct push +$85, missed push −$5 (and a shot 🥃) · HTC entry −$5 (and a shot) · Missing any pick in a week = one toilet shot 🚽 · Total shots = 🥃 + 🚽 + HTC</div></div>`;
 }
 
+function renderStandMixed(){
+  const rows=people().map(standRow).sort((a,b)=>b.pts-a.pts||a.n.localeCompare(b.n));
+  if(!rows.length) return grpChip()+'<div class="card" style="padding:16px">No Friends &amp; Family players yet.</div>';
+  const top=rows[0].pts, bot=rows[rows.length-1].pts;
+  rows.forEach((r,i)=>{ r.rank=i&&rows[i-1].pts===r.pts?rows[i-1].rank:i+1; r.toil=toiletWeeks(r.n).length; });
+  const lead=rows.filter(r=>r.pts===top).map(r=>r.n), last=rows.filter(r=>r.pts===bot).map(r=>r.n);
+  const pod=`<div class="podium"><div class="pod"><div class="lbl">🏆 Current #1</div>${cupSVG()}<div class="nm">${esc(lead.join(' & '))}</div><div class="pts">${top} pts</div></div>
+      <div class="pod last"><div class="lbl">Last place</div>${loserSVG()}<div class="nm">${esc(last.join(' & '))}</div><div class="pts">${bot} pts</div></div></div>`;
+  return grpChip()+pod+`<div class="card standtbl" style="margin-bottom:0"><table><thead><tr><th>#</th><th class="l">Name</th><th>Pts</th><th>Behind</th><th>Wks Won</th><th>Won/Lost</th><th>Total shots</th><th title="Missed-push shots">🥃</th><th title="Toilet shots (missed picks)">🚽</th><th title="Hind Tit Club entries — one shot each">HTC</th></tr></thead><tbody>`+
+    rows.map(r=>{ const tot=r.push+r.toil+r.htc;
+      return `<tr class="${r.pts===top?'top':''}${isGuest(r.n)?' grow':''}"><td>${r.rank}</td><td class="l">${esc(r.n)}${gtag(r.n)}</td><td><b>${r.pts}</b></td><td>${r.pts===top?'—':'−'+(top-r.pts)}</td><td>${r.won}</td><td>${money(r.money)}</td><td><b>${tot||''}</b></td><td>${r.push||''}</td><td>${r.toil||''}</td><td>${r.htc||''}</td></tr>`; }).join('')+
+    `</tbody></table><div class="foot" style="margin:10px 8px 14px">${grp()==='all'?'Everyone ranked together: league members (official numbers) and Friends &amp; Family guests <span class="gtag">F&amp;F</span>. ':''}Guests play the same rules with simulated money — weekly winner among guests +$85, others −$5, pushes and HTC as in the league, a toilet shot for a missed pick in a week they played. Bragging rights only; guests never affect the league.</div></div>`;
+}
 function layout(){
   const hd=document.querySelector('header'), wh=document.querySelector('.wkhead'), r=document.documentElement;
   const hh=hd?hd.offsetHeight:0, ww=wh?wh.offsetHeight:0;
@@ -312,24 +371,24 @@ window.addEventListener('resize',()=>{if(D)layout();});
 function weekFinal(w){const gs=D.games.filter(g=>g.week===w);return gs.length>0&&gs.every(g=>g.status==='Final');}
 function pickedWeeks(){return D.weeks.filter(w=>D.picks.some(p=>p[0]===w));}
 function renderPush(){
-  const cell={}, cor={}, mis={};
+  const P=people(), cell={}, cor={}, mis={};
   D.picks.forEach(([w,n,g,p,pts])=>{ if(p!=='Push'||pts==null) return; const k=w+'|'+n; cell[k]=cell[k]||{c:0,m:0};
     if(pts===2){cell[k].c++;cor[n]=(cor[n]||0)+1;} else if(pts===0){cell[k].m++;mis[n]=(mis[n]||0)+1;} });
-  let h='<div class="gridwrap"><table class="grid"><thead><tr><th class="stick">Wk</th>'+D.players.map(n=>`<th>${esc(n)}</th>`).join('')+'</tr></thead><tbody>';
-  pickedWeeks().forEach(w=>{ h+=`<tr><td class="stick">${w}</td>`+D.players.map(n=>{const c=cell[w+'|'+n]; if(!c||(c.c+c.m===0)) return '<td></td>';
+  let h=grpChip()+'<div class="gridwrap"><table class="grid"><thead><tr><th class="stick">Wk</th>'+P.map(n=>`<th>${esc(n)}</th>`).join('')+'</tr></thead><tbody>';
+  pickedWeeks().forEach(w=>{ h+=`<tr><td class="stick">${w}</td>`+P.map(n=>{const c=cell[w+'|'+n]; if(!c||(c.c+c.m===0)) return '<td></td>';
       const v=c.c-c.m; return `<td class="${v>0?'ok':v<0?'bad':''}">${v>0?'+'+v:v}</td>`;}).join('')+'</tr>'; });
   h+='</tbody><tfoot>'+
-    `<tr><td class="stick">Correct</td>${D.players.map(n=>`<td>${cor[n]||0}</td>`).join('')}</tr>`+
-    `<tr><td class="stick">Shots 🥃</td>${D.players.map(n=>`<td class="${mis[n]?'bad':''}">${mis[n]||0}</td>`).join('')}</tr>`+
+    `<tr><td class="stick">Correct</td>${P.map(n=>`<td>${cor[n]||0}</td>`).join('')}</tr>`+
+    `<tr><td class="stick">Shots 🥃</td>${P.map(n=>`<td class="${mis[n]?'bad':''}">${mis[n]||0}</td>`).join('')}</tr>`+
     '</tfoot></table></div><div class="foot">+1 correct push (+$85) · −1 missed push (−$5 and a shot at the season-ending party)</div>';
   return h;
 }
 function renderHtc(){
-  const tot={}; let h='<div class="gridwrap"><table class="grid"><thead><tr><th class="stick">Wk</th>'+D.players.map(n=>`<th>${esc(n)}</th>`).join('')+'</tr></thead><tbody>';
+  const P=people(), tot={}; let h=grpChip()+'<div class="gridwrap"><table class="grid"><thead><tr><th class="stick">Wk</th>'+P.map(n=>`<th>${esc(n)}</th>`).join('')+'</tr></thead><tbody>';
   pickedWeeks().forEach(w=>{ const fin=weekFinal(w);
-    h+=`<tr><td class="stick">${w}${fin?'':' ⏳'}</td>`+D.players.map(n=>{ const pts=D.wkPts[w+'|'+n]||0; const inn=fin&&pts<=3; if(inn) tot[n]=(tot[n]||0)+1;
+    h+=`<tr><td class="stick">${w}${fin?'':' ⏳'}</td>`+P.map(n=>{ const pts=D.wkPts[w+'|'+n]||0; const inn=fin&&pts<=3&&(!isGuest(n)||played(n,w)); if(inn) tot[n]=(tot[n]||0)+1;
       return `<td class="${inn?'bad':''}">${inn?'HTC':''}</td>`;}).join('')+'</tr>'; });
-  h+='</tbody><tfoot>'+`<tr><td class="stick">Entries</td>${D.players.map(n=>`<td class="${tot[n]?'bad':''}">${tot[n]||0}</td>`).join('')}</tr>`+
+  h+='</tbody><tfoot>'+`<tr><td class="stick">Entries</td>${P.map(n=>`<td class="${tot[n]?'bad':''}">${tot[n]||0}</td>`).join('')}</tr>`+
     '</tfoot></table></div><div class="foot">Hind Tit Club: 3 points or fewer in a week, −$5 and a shot per entry (counted once every game that week is final; ⏳ = week in progress)</div>';
   return h;
 }
@@ -765,7 +824,7 @@ function weekRecap(w){
   const hits=[], misses=[];
   D.games.filter(g=>g.week===w&&g.status==='Final').forEach(g=>{
     const pm=D.pickMap[w+'|'+g.game]||{}, short=`${esc((D.abbrs||{})[g.away]||g.away)} @ ${esc((D.abbrs||{})[g.home]||g.home)}`;
-    Object.keys(pm).forEach(n=>{ if(pm[n]!=='Push') return; (g.winner==='Push'?hits:misses).push({n,short}); });
+    Object.keys(pm).forEach(n=>{ if(pm[n]!=='Push'||isGuest(n)) return; (g.winner==='Push'?hits:misses).push({n,short}); });
   });
   const toilet=D.players.map(n=>({n,m:missedPicks(n,w)})).filter(x=>x.m.length);
   if(toilet.length){
@@ -776,7 +835,21 @@ function weekRecap(w){
     const row=(r,icon)=>`<div class="pushrow"><span class="pico">${icon}</span><b>${esc(r.n)}</b><span class="muted">${r.short}</span></div>`;
     out+=`<div class="wkbox pushbox"><div class="wkbl">Pushes</div>${hits.map(r=>row(r,'✅')).join('')}${misses.map(r=>row(r,'🥃')).join('')}</div>`;
   }
-  return out;
+  return out+guestRecap(w);
+}
+function guestRecap(w){                                 // Friends & Family box under the league's recap
+  if(!hasGuests()) return ''; const gw=guestWeek(w); if(!gw.players.length) return '';
+  const who=gw.winner||gw.leader, pts=who?(D.wkPts[w+'|'+who]||0):0;
+  const htc=gw.final?gw.players.filter(n=>(D.wkPts[w+'|'+n]||0)<=3):[];
+  const toil=gw.players.filter(n=>missedPicks(n,w).length);
+  const shots=[]; D.games.filter(g=>g.week===w&&g.status==='Final').forEach(g=>{ const pm=D.pickMap[w+'|'+g.game]||{};
+    gw.players.forEach(n=>{ if(pm[n]==='Push') shots.push((g.winner==='Push'?'✅ ':'🥃 ')+esc(n)); }); });
+  return `<div class="wkbox gbox"><div class="wkbl">Friends &amp; Family</div>
+    ${who?`<div class="wkbn">${gw.final?'🏆 ':'Leading: '}${esc(who)} <span class="muted" style="font-size:13px">· ${pts} pt${pts===1?'':'s'}${gw.final?' · +$85':''}</span></div>`:''}
+    ${htc.length?`<div class="pushrow"><span class="pico">🔻</span><b>HTC</b><span class="muted">${htc.map(esc).join(', ')}</span></div>`:''}
+    ${toil.length?`<div class="pushrow"><span class="pico">🚽</span><b>Toilet</b><span class="muted">${toil.map(esc).join(', ')}</span></div>`:''}
+    ${shots.length?`<div class="pushrow"><span class="pico">🎯</span><b>Pushes</b><span class="muted">${shots.join(', ')}</span></div>`:''}
+    <div class="muted" style="font-size:12px;margin-top:4px">${gw.players.length} guest${gw.players.length===1?'':'s'} played · bragging rights only</div></div>`;
 }
 // Swipe the Home tab left/right to change weeks. The page follows your finger and the neighbouring week slides in
 // alongside it; past the trigger point (or with a quick flick) it finishes the slide on its own, otherwise it springs back.
@@ -913,7 +986,7 @@ function pickWeek(){ return homeWeek(); }
 function teamColor(t){ let c=String((D.colors||{})[t]||'').trim(); if(!c) return '#2e7d32'; if(c[0]!=='#') c='#'+c; return c; }
 function inkOn(hex){ const m=hex.replace('#',''); if(m.length<6) return '#fff'; const r=parseInt(m.slice(0,2),16)/255,g=parseInt(m.slice(2,4),16)/255,b=parseInt(m.slice(4,6),16)/255;
   const lin=v=>v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4); const L=0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b); return L>0.4?'#111418':'#ffffff'; }
-function myPin(){ const b=(D.bookies||[]).find(x=>x.name===ME); return !!(b&&b.pinRequired); }
+function myPin(){ if(isGuest(ME)) return true; const b=(D.bookies||[]).find(x=>x.name===ME); return !!(b&&b.pinRequired); }
 function setMe(){ const n=document.getElementById('meSel').value, p=(document.getElementById('mePin')||{}).value||'';
   if(!n) return; ME=n; MYPIN=p; try{localStorage.setItem('pickemMe',n);localStorage.setItem('pickemPin',p);}catch(e){} syncLogin(); SEL={}; SELWK=null; render(); }
 function switchMe(){ NEEDPIN=false; PMSG=''; MYPIN=''; try{localStorage.removeItem('pickemPin');}catch(e){} ME=null; SEL={}; SELWK=null; try{localStorage.removeItem('pickemMe');}catch(e){} syncLogin(); render(); }
@@ -1001,9 +1074,9 @@ function drawSignin(){
       <div>Signed in as <b>${esc(ME)}</b></div>
       <button class="gobtn" onclick="closeSignin()">Done</button>
       <button class="gobtn" style="background:var(--chip);color:var(--ink)" onclick="signOut()">Sign out / switch person</button></div>`; return; }
-  const opts=D.players.map(n=>`<option>${esc(n)}</option>`).join('');
+  const opts=D.players.map(n=>`<option>${esc(n)}</option>`).join('')+(hasGuests()?`<optgroup label="Friends &amp; Family">${gNames().map(n=>`<option>${esc(n)}</option>`).join('')}</optgroup>`:'');
   el.innerHTML=`<div class="sec who-in"><h3>Who are you?</h3>
-    <select id="sinName" onchange="document.getElementById('sinPinWrap').style.display=((D.bookies||[]).find(b=>b.name===this.value)||{}).pinRequired?'block':'none'"><option value="">Choose your name…</option>${opts}</select>
+    <select id="sinName" onchange="document.getElementById('sinPinWrap').style.display=(isGuest(this.value)||((D.bookies||[]).find(b=>b.name===this.value)||{}).pinRequired)?'block':'none'"><option value="">Choose your name…</option>${opts}</select>
     <div id="sinPinWrap" style="display:none"><input id="sinPin" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" name="gmp-pin-nofill" data-lpignore="true" data-1p-ignore style="-webkit-text-security:disc;text-security:disc" placeholder="Your PIN"></div>
     ${SMSG?`<div style="margin-top:8px;font-size:13px">${SMSG}</div>`:''}
     <button class="gobtn" ${SBUSY?'disabled':''} onclick="doSignin()">${SBUSY?'Checking…':'Sign in'}</button>
@@ -1034,7 +1107,7 @@ function pollView(p){
   const votes=pl.votes||{}, anon=!!pl.anon;
   const mine=anon?(pl.mine||[]):(ME?(votes[ME]||[]):[]), voters=Object.keys(votes), total=anon?(pl.voters||0):voters.length;
   const counts=anon?pl.options.map((_,i)=>({length:(pl.counts||[])[i]||0,slice:()=>[]})):pl.options.map((_,i)=>voters.filter(n=>(votes[n]||[]).indexOf(i)>=0));
-  const showResults=pl.closed||!ME||(mine.length&&!PCHANGE[p.id]);
+  const showResults=pl.closed||!canPost()||(mine.length&&!PCHANGE[p.id]);
   let body;
   if(showResults){
     const max=Math.max(1,...counts.map(c=>c.length));
@@ -1080,6 +1153,7 @@ function loadBoard(){ google.script.run.withSuccessHandler(j=>{ BD=JSON.parse(j)
 function linkify(s){ return esc(s).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g,'<br>'); }
 // First + last initials from the Bookies tab (falls back to the name itself)
 function initials(n){
+  const gu=((D&&D.guests)||[]).find(x=>x.name===n); if(gu&&gu.initials) return gu.initials.slice(0,2).toUpperCase();
   const b=(D&&D.bookies||[]).find(x=>x.name===n);
   const f=String((b&&b.first)||'').trim(), l=String((b&&b.last)||'').trim();
   if(f||l) return ((f[0]||'')+(l[0]||'')).toUpperCase()||'?';
@@ -1099,7 +1173,7 @@ function rxBar(p){
   const rx=p.reactions||{}, keys=Object.keys(rx).filter(k=>rx[k]&&rx[k].length);
   const chips=keys.map(k=>`<button class="rx${ME&&rx[k].indexOf(ME)>=0?' me':''}" title="${esc(rx[k].join(', '))}" onclick="react('${p.id}','${k}')">${k} ${rx[k].length}</button>`).join('');
   const picker=PICKFOR===p.id?`<div class="rxpick">${(BD.emojis||[]).map(e=>`<button onclick="react('${p.id}','${e}')">${e}</button>`).join('')}</div>`:'';
-  return `<div class="rxwrap" id="rxw-${p.id}"><div class="rxbar">${chips}${ME?`<button class="rx add" onclick="togglePicker('${p.id}')" aria-label="Add reaction">☺<sup>+</sup></button>`:''}</div>${picker}</div>`;
+  return `<div class="rxwrap" id="rxw-${p.id}"><div class="rxbar">${chips}${canPost()?`<button class="rx add" onclick="togglePicker('${p.id}')" aria-label="Add reaction">☺<sup>+</sup></button>`:''}</div>${picker}</div>`;
 }
 function postBody(p){
   const imgs=p.att.filter(a=>a.img), files=p.att.filter(a=>!a.img);
@@ -1109,7 +1183,7 @@ function postBody(p){
 }
 function postActs(p,isReply){
   const mine=ME&&p.author===ME, ageMin=(Date.now()-new Date(p.ts))/60000, canEdit=mine&&(BADMIN||ageMin<=(BD.editMinutes||15));
-  return [ (!isReply&&ME)?`<button onclick="openReply('${p.id}')">↩ Reply</button>`:'', canEdit?`<button onclick="editPost('${p.id}')">Edit</button>`:'',
+  return [ (!isReply&&canPost())?`<button onclick="openReply('${p.id}')">↩ Reply</button>`:'', canEdit?`<button onclick="editPost('${p.id}')">Edit</button>`:'',
     (mine||BADMIN)?`<button onclick="delPost('${p.id}')">Delete</button>`:'',
     (!isReply&&BADMIN)?`<button onclick="kindPost('${p.id}','${p.kind==='announcement'?'post':'announcement'}')">${p.kind==='announcement'?'Unpin':'Pin'}</button>`:''].join('');
 }
@@ -1142,7 +1216,8 @@ function keepScroll(fn){ const sc=boardScroller(), y=sc?sc.scrollTop:0; fn(); if
 function swapRx(id){ const it=boardItem(id), el=document.getElementById('rxw-'+id); if(!it||!el){ keepScroll(drawBoard); return; } keepScroll(()=>{ el.outerHTML=rxBar(it); }); }
 function swapPoll(id){ const it=boardItem(id), el=document.getElementById('pv-'+id); if(!it||!el){ keepScroll(drawBoard); return; } keepScroll(()=>{ el.outerHTML=pollView(it); }); }
 function togglePicker(id){ const prev=PICKFOR; PICKFOR=PICKFOR===id?null:id; if(prev&&prev!==id) swapRx(prev); swapRx(id); }
-function react(id,emoji){
+function canPost(){ return !!ME&&!isGuest(ME); }
+function react(id,emoji){ if(!canPost()) return;
   PICKFOR=null; const it=boardItem(id);
   if(it&&ME){ const rx=it.reactions=it.reactions||{}, l=rx[emoji]=(rx[emoji]||[]).slice(), i=l.indexOf(ME); if(i>=0) l.splice(i,1); else l.push(ME); if(!l.length) delete rx[emoji]; }
   swapRx(id);                                             // show it instantly, then confirm with the server
@@ -1152,7 +1227,8 @@ function react(id,emoji){
 }
 function drawBoard(){
   const el=document.getElementById('bbody'); if(!el) return; let h='';
-  if(!ME) h+=`<div class="sec who-in" style="text-align:center"><h3>Sign in to post</h3><div class="muted" style="font-size:13px">You can read the board without signing in.</div>${signinButton('Sign in')}</div>`;
+  if(ME&&isGuest(ME)) h+=`<div class="sec who-in" style="text-align:center"><h3>Reading as a guest</h3><div class="muted" style="font-size:13px">Friends &amp; Family guests can read the board; posting, replies, reactions and votes are for league members.</div></div>`;
+  else if(!ME) h+=`<div class="sec who-in" style="text-align:center"><h3>Sign in to post</h3><div class="muted" style="font-size:13px">You can read the board without signing in.</div>${signinButton('Sign in')}</div>`;
   else h+=`<div class="sec bcomp"><div class="muted" style="font-size:12px;margin-bottom:4px">Posting as <b>${esc(ME)}</b>${BADMIN?' · admin':''}</div>
      <textarea id="btext" rows="3" placeholder="${BPOLL?'Ask your poll question…':'Share something with the league…'}" oninput="BTEXT=this.value">${esc(BTEXT)}</textarea>${pollEditor()}
      ${BFILES.length?`<div class="bsel">${BFILES.map((f,i)=>`<span>${f.mime.startsWith('image/')?'🖼️':'📎'} ${esc(f.name)} <a href="#" onclick="BFILES.splice(${i},1);drawBoard();return false;">✕</a></span>`).join('')}</div>`:''}
@@ -1284,3 +1360,47 @@ function refresh(){
     .withFailureHandler(e=>{b.textContent='↻ Refresh scores';b.disabled=false;alert('Refresh failed: '+e.message);}).refreshAndGet();
 }
 google.script.run.withSuccessHandler(load).withFailureHandler(e=>{document.getElementById('app').innerHTML='<div class="loading">Couldn’t load: '+esc(e.message)+'</div>';}).getAppData();
+/* ---------- Friends & Family: request, approve, see your guests (☰ → Friends & Family) ---------- */
+let GMY=null, GMSG='', GBUSY=false, GNEW='', GNOTE='';
+function addGuestMenu(){ const m=document.getElementById('menu'); if(!m||document.getElementById('gmenu')) return;
+  const b=document.createElement('button'); b.className='mitem'; b.id='gmenu'; b.textContent='👥 Friends & Family';
+  b.onclick=()=>{ toggleMenu(false); openGuests(); };
+  const sep=m.querySelector('.msep'); m.insertBefore(b,sep||null); }
+function openGuests(){
+  let el=document.getElementById('gmodal');
+  if(!el){ el=document.createElement('div'); el.id='gmodal'; el.className='modal hidden';
+    el.innerHTML='<div class="sheetm"><div class="mhead"><button onclick="closeGuests()">✕ Close</button><b>Friends &amp; Family</b><span style="width:60px"></span></div><div class="mbody" id="gbody"></div></div>';
+    el.addEventListener('click',e=>{ if(e.target===el) closeGuests(); }); document.body.appendChild(el); }
+  el.classList.remove('hidden'); document.body.style.overflow='hidden'; GMSG=''; drawGuests(); loadGuests(); }
+function closeGuests(){ const el=document.getElementById('gmodal'); if(el) el.classList.add('hidden'); document.body.style.overflow=''; }
+function loadGuests(){ if(!ME) return; google.script.run.withSuccessHandler(j=>{ GMY=JSON.parse(j); drawGuests(); })
+  .withFailureHandler(e=>{ GMSG=`<span class="moved">⚠️ ${esc(e.message)}</span>`; drawGuests(); }).getMyGuests(ME,MYPIN); }
+function guestCall(fn,...args){ GBUSY=true; GMSG=''; drawGuests();
+  google.script.run.withSuccessHandler(j=>{ GBUSY=false; GMY=JSON.parse(j); if(fn==='requestGuest'){ GNEW=''; GNOTE=''; GMSG='✅ Request sent — the commissioner will be notified.'; }
+      if(fn==='decideGuest') google.script.run.withSuccessHandler(load).getAppData();
+      drawGuests(); })
+    .withFailureHandler(e=>{ GBUSY=false; GMSG=`<span class="moved">⚠️ ${esc(e.message)}</span>`; drawGuests(); })[fn](ME,MYPIN,...args); }
+function drawGuests(){
+  const el=document.getElementById('gbody'); if(!el) return;
+  const st=s=>`<span class="gst ${s.toLowerCase()}">${esc(s)}</span>`;
+  let h=`<div class="sec"><div style="font-size:14px">Friends and family who aren't on the roster can play along: same games, same locked spreads, same lock times, a tiebreaker, plus simulated money, shots, HTC and toilet shots. They have their own standings (use the <b>League · Friends &amp; Family · Everyone</b> switch on Standings and the Week views) and can read the message board. Guests never affect the league.</div></div>`;
+  if(!ME) h+=`<div class="sec who-in" style="text-align:center"><h3>Sign in to request a guest</h3>${signinButton('Sign in')}</div>`;
+  else if(isGuest(ME)) h+=`<div class="sec"><b>You're playing as a Friends &amp; Family guest.</b><div class="muted" style="font-size:13px;margin-top:4px">Make your picks on the Picks tab before each kickoff, and enter a tiebreaker. Your results show under Friends &amp; Family on the Standings tab.</div></div>`;
+  else {
+    h+=`<div class="sec"><h3 style="margin:0 0 6px">Request guest access</h3>
+      <input id="gnew" type="text" placeholder="Guest's name (e.g. Uncle Bob)" value="${esc(GNEW)}" oninput="GNEW=this.value" maxlength="30" autocomplete="off">
+      <input id="gnote" type="text" placeholder="Note for the commissioner (optional)" value="${esc(GNOTE)}" oninput="GNOTE=this.value" maxlength="200" autocomplete="off" style="margin-top:6px">
+      <button class="gobtn" ${GBUSY||!GNEW.trim()?'disabled':''} onclick="guestCall('requestGuest',GNEW,GNOTE)">${GBUSY?'Sending…':'Request access'}</button>
+      <div class="foot">You'll be their sponsor. Once approved, their PIN shows below — send them the app link and their PIN.</div></div>`;
+    const mine=(GMY&&GMY.mine)||[];
+    h+=`<div class="sec"><h3 style="margin:0 0 6px">Your guests</h3>${GMY?(mine.length?mine.map(g=>`<div class="grow2"><b>${esc(g.name)}</b>${st(g.status)}${g.pin?`<span class="gpinv">PIN <b>${esc(g.pin)}</b></span>`:''}</div>`).join(''):'<div class="muted" style="font-size:13px">None yet.</div>'):spinner('Loading…',1)}</div>`;
+    if(GMY&&GMY.admin){
+      h+=`<div class="sec"><h3 style="margin:0 0 6px">Requests waiting (admin)</h3>${GMY.pending.length?GMY.pending.map((g,i)=>`<div class="grow2"><div><b>${esc(g.name)}</b> <span class="muted">· from ${esc(g.sponsor||'?')}</span>${g.note?`<div class="muted" style="font-size:12px">${esc(g.note)}</div>`:''}</div>
+          <span class="gacts"><button class="gchip on" ${GBUSY?'disabled':''} onclick="guestCall('decideGuest',GMY.pending[${i}].name,true)">Approve</button><button class="gchip" ${GBUSY?'disabled':''} onclick="guestCall('decideGuest',GMY.pending[${i}].name,false)">Decline</button></span></div>`).join(''):'<div class="muted" style="font-size:13px">No requests waiting.</div>'}</div>`;
+      const all=GMY.all||[];
+      if(all.length) h+=`<div class="sec"><h3 style="margin:0 0 6px">All guests</h3>${all.map(g=>`<div class="grow2"><b>${esc(g.name)}</b>${st(g.status)}<span class="muted" style="font-size:12px">${g.sponsor?'sponsor '+esc(g.sponsor):'added by you'}</span>${g.pin?`<span class="gpinv">PIN <b>${esc(g.pin)}</b></span>`:''}</div>`).join('')}<div class="foot">Add one yourself on the Guests tab of the spreadsheet: type a name and set Status to Active (a PIN is made for you).</div></div>`;
+    }
+  }
+  if(GMSG) h+=`<div class="sec" style="font-size:13px">${GMSG}</div>`;
+  el.innerHTML=h;
+}
