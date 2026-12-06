@@ -623,4 +623,5 @@ tr.grow td{background:color-mix(in srgb,#7c3aed 7%,transparent)}
 .gst.active{background:#d1fae5;color:#065f46}.gst.pending{background:#fef3c7;color:#92400e}.gst.declined,.gst.inactive{background:#fee2e2;color:#991b1b}
 .gpinv{margin-left:auto;font-size:13px}
 .gacts{margin-left:auto;display:flex;gap:6px}
-#gmodal input[type=text]{width:100%;box-sizing:border-box;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line,#d0d5dc);background:var(--card,#fff);color:inherit}
+#gmodal input[type=text],#gmodal input[type=tel]{width:100%;box-sizing:border-box;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line,#d0d5dc);background:var(--card,#fff);color:inherit}
+.gform{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
