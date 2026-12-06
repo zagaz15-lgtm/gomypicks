@@ -313,6 +313,70 @@ cv.addEventListener('click',skip);skipBtn.addEventListener('click',skip);
 let ready=false;
 window.addEventListener('message',e=>{if(e.data&&e.data.pickemReady){ready=true;if(S)S.loadAt=Math.min(S.loadAt,S.t);}});
 setTimeout(()=>{ready=true;if(S)S.loadAt=Math.min(S.loadAt,S.t);},25000);            // never hold the app hostage
+
+/* ---------- video version (realistic clips); the drawn animation above is the fallback ----------
+   intro-run.mp4 loops (a camera-flash cut hides the seam) until the app is ready, then a flash cut into
+   intro-tackle.mp4: the hit, the fumble, the ball into the lens. GO MY PICKS! is set on the ball, held 1.25 s,
+   and a football-shaped opening reveals the app. If the video can't start quickly (Low Power Mode blocks
+   autoplay, slow connection), the drawn animation plays instead. */
+const RUN_CENTER=.52, LOGO={x:.475,y:.62};                     // where things sit in the 1284×716 frames
+const TACKLE_FROM=.45, TACKLE_RATE=1.15;
+const TRACK=[[0,.5],[.8,.53],[1,.56],[1.2,.52],[1.4,.45],[1.6,.48],[1.8,.5],[2,.45],[3,.45],[3.8,.5],[4.4,.475],[9,.475]];
+function trackAt(t){for(let i=1;i<TRACK.length;i++)if(t<=TRACK[i][0]){const[a,ca]=TRACK[i-1],[b,cb]=TRACK[i];return ca+(cb-ca)*(t-a)/(b-a);}return .475;}
+function playVideo(){return new Promise((resolve,reject)=>{
+  const box=document.createElement('div');
+  box.style.cssText='position:fixed;inset:0;z-index:52;background:#05070d;overflow:hidden;touch-action:none';
+  const mk=src=>{const v=document.createElement('video');v.muted=true;v.defaultMuted=true;v.playsInline=true;
+    v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.preload='auto';
+    v.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#05070d';v.src=src;return v;};
+  const run=mk('intro-run.mp4?v=1'),tk=mk('intro-tackle.mp4?v=1');run.poster='intro-poster.jpg?v=1';tk.style.opacity=0;
+  const flash=document.createElement('div');flash.style.cssText='position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none';
+  const logo=document.createElement('div');logo.innerHTML='GO MY<br>PICKS!';
+  logo.style.cssText='position:absolute;left:0;top:0;transform:translate(-50%,-50%) scale(1.25);opacity:0;color:#fff;text-align:center;'+
+    'font:900 40px/0.95 "Arial Black",Impact,"Helvetica Neue",sans-serif;letter-spacing:.02em;white-space:nowrap;pointer-events:none;'+
+    'text-shadow:0 2px 0 #3a1a06,0 4px 10px rgba(0,0,0,.55),0 0 24px rgba(242,194,48,.45);transition:opacity .35s ease,transform .45s cubic-bezier(.2,1.4,.4,1)';
+  box.append(run,tk,logo,flash);document.body.appendChild(box);
+  let started=false,phase='run',t0=0,busy=false;
+  const fail=()=>{if(started)return;started=true;box.remove();reject();};
+  const to=setTimeout(fail,3500);
+  run.addEventListener('error',fail);
+  run.addEventListener('playing',()=>{if(started)return;started=true;clearTimeout(to);cv.style.display='none';t0=performance.now();resolve();requestAnimationFrame(tick);},{once:true});
+  const pr=run.play();if(pr&&pr.catch)pr.catch(fail);
+  try{tk.load();}catch(e){}
+  function crop(v,c){const W=innerWidth,H=innerHeight,vw=v.videoWidth||1284,vh=v.videoHeight||716,k=Math.max(W/vw,H/vh),Iw=vw*k,Ih=vh*k;
+    const p=Iw>W+1?Math.min(1,Math.max(0,(c*Iw-W/2)/(Iw-W))):.5;v.style.objectPosition=(p*100).toFixed(2)+'% 50%';
+    return{k,Iw,Ih,offX:(W-Iw)*p,offY:(H-Ih)/2,W,H};}
+  function cut(atPeak){busy=true;flash.style.transition='opacity .12s ease-in';flash.style.opacity=.9;
+    setTimeout(()=>{atPeak();flash.style.transition='opacity .3s ease-out';flash.style.opacity=0;setTimeout(()=>{busy=false;},300);},120);}
+  function showLogo(){phase='logo';tk.pause();
+    const g=crop(tk,LOGO.x);logo.style.left=(g.offX+LOGO.x*g.Iw)+'px';logo.style.top=(g.offY+LOGO.y*g.Ih)+'px';
+    logo.style.fontSize=Math.min(g.W*.16,g.Iw*.075)+'px';
+    requestAnimationFrame(()=>{logo.style.opacity=1;logo.style.transform='translate(-50%,-50%) scale(1)';});
+    flash.style.transition='opacity .08s';flash.style.opacity=.5;setTimeout(()=>{flash.style.transition='opacity .4s';flash.style.opacity=0;},90);
+    setTimeout(wipe,1250);}
+  function wipe(){if(phase==='wipe'||phase==='done')return;phase='wipe';skipBtn.style.display='none';
+    const T0=performance.now(),R=Math.hypot(innerWidth,innerHeight)*1.05;
+    (function step(now){const u=Math.min(1,(now-T0)/600),e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2,r=Math.max(1,R*e);
+      const m=`radial-gradient(ellipse ${r}px ${r*.62}px at 50% 55%, transparent 97%, #000 100%)`;
+      box.style.webkitMaskImage=m;box.style.maskImage=m;
+      if(u<1)requestAnimationFrame(step);else{phase='done';box.remove();cv.remove();skipBtn.remove();}})(T0);}
+  function skipNow(){if(!ready)return;if(phase==='tackle'){showLogo();}else if(phase==='logo'){wipe();}}
+  box.addEventListener('click',skipNow);skipBtn.addEventListener('click',skipNow);
+  function tick(){
+    if(phase==='done')return;
+    if(phase==='run'){crop(run,RUN_CENTER);
+      const el=(performance.now()-t0)/1000;
+      if(!busy&&ready&&el>1.2&&tk.readyState>=2){                   // the app is ready: cut to the hit
+        phase='cut';cut(()=>{try{tk.currentTime=TACKLE_FROM;}catch(e){}tk.playbackRate=TACKLE_RATE;tk.style.opacity=1;run.style.opacity=0;
+          const q=tk.play();if(q&&q.catch)q.catch(()=>showLogo());run.pause();phase='tackle';skipBtn.style.display='block';});}
+      else if(!busy&&run.duration&&run.currentTime>=run.duration-.12)cut(()=>{run.currentTime=0;run.play();});   // loop seam
+    }
+    if(phase==='tackle'){crop(tk,trackAt(tk.currentTime));if(tk.ended||(tk.duration&&tk.currentTime>=tk.duration-.06))showLogo();}
+    requestAnimationFrame(tick);}
+  tk.addEventListener('error',()=>{if(phase==='tackle')showLogo();});
+});}
+
 if(matchMedia('(prefers-reduced-motion: reduce)').matches){cv.remove();skipBtn.remove();}
-else start(ready?0:Infinity);
+else{cv.style.display='block';
+  playVideo().catch(()=>{cv.style.display='block';start(ready?0:Infinity);});}
 })();
