@@ -335,7 +335,21 @@ function playVideo(){return new Promise((resolve,reject)=>{
   logo.style.cssText='position:absolute;left:0;top:0;transform:translate(-50%,-50%) scale(1.25);opacity:0;color:#fff;text-align:center;'+
     'font:900 40px/0.95 "Arial Black",Impact,"Helvetica Neue",sans-serif;letter-spacing:.02em;white-space:nowrap;pointer-events:none;'+
     'text-shadow:0 2px 0 #3a1a06,0 4px 10px rgba(0,0,0,.55),0 0 24px rgba(242,194,48,.45);transition:opacity .35s ease,transform .45s cubic-bezier(.2,1.4,.4,1)';
-  box.append(run,tk,logo,flash);document.body.appendChild(box);
+  // "Loading" caption so everyone knows the app is on its way; fades out at the cut to the tackle
+  const shade=document.createElement('div');
+  shade.style.cssText='position:absolute;left:0;right:0;bottom:0;height:30%;pointer-events:none;background:linear-gradient(transparent,rgba(5,7,13,.78));transition:opacity .4s';
+  const cap=document.createElement('div');
+  cap.style.cssText='position:absolute;left:0;right:0;bottom:calc(30px + env(safe-area-inset-bottom,0px));text-align:center;color:#fff;pointer-events:none;'+
+    'font:700 17px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:.04em;text-shadow:0 2px 8px rgba(0,0,0,.7);transition:opacity .4s';
+  cap.innerHTML='<div style="display:inline-flex;align-items:center;gap:10px"><span class="gmpSpin"></span>Loading your league<span class="gmpDots"></span></div>'+
+    '<div style="margin:10px auto 0;width:min(220px,55vw);height:4px;border-radius:2px;background:rgba(255,255,255,.22);overflow:hidden"><i class="gmpBar"></i></div>';
+  const css=document.createElement('style');
+  css.textContent='.gmpSpin{width:16px;height:16px;border-radius:50%;border:2.5px solid rgba(255,255,255,.3);border-top-color:#fb4f14;animation:gmpS .8s linear infinite}'+
+    '.gmpDots::after{content:"";display:inline-block;width:1.2em;text-align:left;animation:gmpD 1.2s steps(4) infinite}'+
+    '.gmpBar{display:block;height:100%;width:40%;border-radius:2px;background:#fb4f14;animation:gmpB 1.3s ease-in-out infinite}'+
+    '@keyframes gmpS{to{transform:rotate(360deg)}}@keyframes gmpD{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}'+
+    '@keyframes gmpB{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}';
+  box.append(run,tk,shade,cap,logo,flash,css);document.body.appendChild(box);
   let started=false,phase='run',t0=0,busy=false;
   const fail=()=>{if(started)return;started=true;box.remove();reject();};
   const to=setTimeout(fail,3500);
@@ -367,7 +381,7 @@ function playVideo(){return new Promise((resolve,reject)=>{
     if(phase==='run'){crop(run,RUN_CENTER);
       const el=(performance.now()-t0)/1000;
       if(!busy&&ready&&el>1.2&&tk.readyState>=2){                   // the app is ready: cut to the hit
-        phase='cut';cut(()=>{try{tk.currentTime=TACKLE_FROM;}catch(e){}tk.playbackRate=TACKLE_RATE;tk.style.opacity=1;run.style.opacity=0;
+        phase='cut';cap.style.opacity=0;shade.style.opacity=0;cut(()=>{try{tk.currentTime=TACKLE_FROM;}catch(e){}tk.playbackRate=TACKLE_RATE;tk.style.opacity=1;run.style.opacity=0;
           const q=tk.play();if(q&&q.catch)q.catch(()=>showLogo());run.pause();phase='tackle';skipBtn.style.display='block';});}
       else if(!busy&&run.duration&&run.currentTime>=run.duration-.12)cut(()=>{run.currentTime=0;run.play();});   // loop seam
     }
