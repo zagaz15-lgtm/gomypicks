@@ -1362,7 +1362,7 @@ function refresh(){
 google.script.run.withSuccessHandler(load).withFailureHandler(e=>{document.getElementById('app').innerHTML='<div class="loading">Couldn’t load: '+esc(e.message)+'</div>';}).getAppData();
 /* ---------- Friends & Family: request, approve, see your guests (☰ → Friends & Family) ---------- */
 let GMY=null, GMSG='', GBUSY=false, GNEW={first:'',last:'',sheet:'',phone:'',email:''}, GNOTE='';
-function gReady(){ return GNEW.first.trim()&&GNEW.last.trim()&&GNEW.phone.replace(/\D/g,'').length>=10&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(GNEW.email.trim()); }
+function gReady(){ const em=GNEW.email.trim(); return GNEW.first.trim()&&GNEW.last.trim()&&GNEW.phone.replace(/\D/g,'').length>=10&&(!em||/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)); }
 let GSHEETED=false;                                     // true once you've typed in the Sheet name box yourself
 function gSheetGuess(){ const f=GNEW.first.trim(), l=GNEW.last.trim(); return f?(f+(l?' '+l[0].toUpperCase()+'.':'')):''; }
 function addGuestMenu(){ const m=document.getElementById('menu'); if(!m||document.getElementById('gmenu')) return;
@@ -1402,8 +1402,8 @@ function drawGuests(){
       <input type="text" placeholder="Last name" value="${esc(GNEW.last)}" oninput="GNEW.last=this.value;gFormSync()" maxlength="25" autocomplete="off"></div>
       <input id="gsheet" type="text" placeholder="Sheet name (how they show in the app)" value="${esc(GSHEETED?GNEW.sheet:gSheetGuess())}" oninput="GSHEETED=true;GNEW.sheet=this.value;gFormSync()" maxlength="30" autocomplete="off" style="margin-top:6px">
       <input type="tel" placeholder="Phone" value="${esc(GNEW.phone)}" oninput="GNEW.phone=this.value;gFormSync()" maxlength="25" autocomplete="off" style="margin-top:6px">
-      <input type="email" placeholder="Email" value="${esc(GNEW.email)}" oninput="GNEW.email=this.value;gFormSync()" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-top:6px">
-      <div class="muted" style="font-size:12px;margin-top:4px">All fields are required except the note. The sheet name fills in as first name + last initial; change it if you like.</div>
+      <input type="email" placeholder="Email (optional)" value="${esc(GNEW.email)}" oninput="GNEW.email=this.value;gFormSync()" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-top:6px">
+      <div class="muted" style="font-size:12px;margin-top:4px">First, last and phone are required; email and the note are optional. The sheet name fills in as first name + last initial; change it if you like.</div>
       <input type="text" placeholder="Note for the commissioner (optional)" value="${esc(GNOTE)}" oninput="GNOTE=this.value" maxlength="200" autocomplete="off" style="margin-top:6px">
       <button class="gobtn" id="greq" ${GBUSY||!gReady()?'disabled':''} onclick="guestCall('requestGuest',Object.assign({},GNEW,{sheet:(GSHEETED?GNEW.sheet.trim():'')||gSheetGuess()}),GNOTE)">${GBUSY?'Sending…':'Request access'}</button>
       <div class="foot">You'll be their sponsor. Once approved, their PIN shows below — send them the app link and their PIN.</div></div>`;
