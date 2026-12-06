@@ -630,3 +630,13 @@ tr.grow td{background:color-mix(in srgb,#7c3aed 7%,transparent)}
 .gform{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
 #gmodal.kb .mbody{padding-bottom:62vh}
 #gmodal{z-index:30}
+
+.ordrow{align-items:center;gap:8px;flex-wrap:wrap}
+.grpbar{display:flex;justify-content:flex-end;margin:0 0 8px}
+.grpsel{position:relative;display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--chip);vertical-align:middle}
+.grpsel .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.grpsel select{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;font-size:11.5px;font-weight:700;padding:4px 22px 4px 10px;cursor:pointer;outline:none}
+.grpsel::after{content:'▾';position:absolute;right:8px;font-size:10px;color:var(--muted);pointer-events:none}
+.grpsel.on{background:var(--navy);border-color:var(--navy)}.grpsel.on select,.grpsel.on::after{color:#fff}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .grpsel.on select,:root:not([data-theme="light"]) .grpsel.on::after{color:#111418}}
+:root[data-theme="dark"] .grpsel.on select,:root[data-theme="dark"] .grpsel.on::after{color:#111418}

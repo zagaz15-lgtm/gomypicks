@@ -95,11 +95,12 @@ let GRP=null;                                            // which people the vie
 function gNames(){ return ((D&&D.guests)||[]).map(g=>g.name); }
 function isGuest(n){ return !!n&&gNames().indexOf(n)>=0; }
 function hasGuests(){ return gNames().length>0; }
-function grp(){ if(!hasGuests()) return 'league'; if(GRP) return GRP; let v=null; try{ v=localStorage.getItem('gmpGroup'); }catch(e){} return v||(isGuest(ME)?'all':'league'); }
-function setGroup(g){ GRP=g; try{ localStorage.setItem('gmpGroup',g); }catch(e){} GSEL=new Set(); render(); }
+function grp(){ if(!hasGuests()) return 'league'; return GRP||'league'; }      // every app open starts on League
+function setGroup(g){ GRP=g; GSEL=new Set(); render(); }
 function people(){ const g=grp(); return g==='guests'?gNames():g==='all'?D.players.concat(gNames()):D.players; }
 function grpChip(){ if(!hasGuests()) return ''; const g=grp();
-  return `<div class="grpseg" role="group" aria-label="Show">${[['league','League'],['guests','Friends & Family'],['all','Everyone']].map(([k,l])=>`<button class="${g===k?'on':''}" onclick="setGroup('${k}')">${l}</button>`).join('')}</div>`; }
+  return `<label class="grpsel${g!=='league'?' on':''}"><span class="sr">Show</span><select aria-label="Show" onchange="setGroup(this.value)">${[['league','League'],['guests','Friends & Family'],['all','Everyone']].map(([k,l])=>`<option value="${k}"${g===k?' selected':''}>${l}</option>`).join('')}</select></label>`; }
+function grpBar(){ const c=grpChip(); return c?`<div class="grpbar">${c}</div>`:''; }    // own row (Standings, Pushes, HTC)
 function gtag(n){ return isGuest(n)?' <span class="gtag" title="Friends & Family guest">F&amp;F</span>':''; }
 function played(n,w){ return D.picks.some(p=>p[0]===w&&p[1]===n); }
 const GWK={};                                            // per-render cache of guest week results
@@ -146,12 +147,12 @@ function renderWeek(){
   let h=`<div class="wkhead"><div class="weeknav"><button onclick="setWeek(-1)">‹</button><div class="t"><b>Week ${WEEK}</b>
         <div>${bookieName(WEEK)?'★ Bookie: '+esc(bookieName(WEEK))+' · ':''}${fin} of ${gs.length} final${wn?' · '+esc(String(wn).indexOf('Leader:')===0?wn:'Winner: '+wn):''}</div></div>
         <button onclick="setWeek(1)">›</button></div>
-        <div class="ordrow">${orderChip()}</div>
+        <div class="ordrow">${orderChip()}${grpChip()}</div>
         <div class="seg"><button class="${VIEW==='games'?'on':''}" onclick="setView('games')">List</button>
         <button class="${VIEW==='cards'?'on':''}" onclick="setView('cards')">Cards</button>
         <button class="${VIEW==='grid'?'on':''}" onclick="setView('grid')">Sheet</button>
         <button class="${VIEW==='board'?'on':''}" onclick="setView('board')">Scores</button></div></div>`;
-  if(VIEW==='games'||VIEW==='cards') h+=grpChip()+byeLine(WEEK);
+  if(VIEW==='games'||VIEW==='cards') h+=byeLine(WEEK);
   if(VIEW==='games') h+=gs.map(gameCard).join('');
   if(VIEW==='cards') h+='<div class="cards">'+gs.map(miniCard).join('')+'</div>';
   if(VIEW==='grid') h+=gridView(gs);
@@ -257,7 +258,7 @@ function gridView(gs){
   if(!HS[WEEK]) loadSchedule(WEEK);
   const shown=filterGames(gs);
   const sets=[...new Set(gs.map(gameSetOf).filter(Boolean))];
-  let h=grpChip()+`<div class="gsel"><button class="gselbtn${GSEL.size?' on':''}" onclick="GFOPEN=false;toggleGselPanel()">👥${GFULL?(GSEL.size?' '+GSEL.size:''):' '+(GSEL.size?esc(sel.slice(0,3).join(', '))+(sel.length>3?' +'+(sel.length-3):''):'People')} <span class="caret">${GSELOPEN?'▴':'▾'}</span></button>
+  let h=`<div class="gsel">${GFULL?grpChip():''}<button class="gselbtn${GSEL.size?' on':''}" onclick="GFOPEN=false;toggleGselPanel()">👥${GFULL?(GSEL.size?' '+GSEL.size:''):' '+(GSEL.size?esc(sel.slice(0,3).join(', '))+(sel.length>3?' +'+(sel.length-3):''):'People')} <span class="caret">${GSELOPEN?'▴':'▾'}</span></button>
     ${GSEL.size?`<button class="gchip clr" onclick="clearGsel()">✕ Show all</button>`:''}
     ${GSELOPEN?`<div class="gselpanel"><div class="gselgrid">${all.map((n,i)=>`<label class="gselopt"><input type="checkbox" ${GSEL.has(n)?'checked':''} onchange="toggleGsel(people()[${i}])"> ${esc(n)}${gtag(n)}</label>`).join('')}</div>
       <div class="gselfoot"><a href="#" onclick="clearGsel();return false;">Clear</a><button class="gchip on" onclick="toggleGselPanel()">Done</button></div></div>`:''}
@@ -313,7 +314,7 @@ function boardView(){
   const rows=people().map(n=>({n,mx:race[n]?race[n].max:maxPts(n,WEEK),alive:race[n]?race[n].alive:null,wk:D.wkPts[WEEK+'|'+n]||0,tb:(D.tiebreak[n]||[])[WEEK-1],yr:(D.wkPts[WEEK+'|'+n]||0)+prevPts(n),m:weekMoney(n,WEEK)}))
     .sort((a,b)=>b.wk-a.wk||b.yr-a.yr);
   const max=rows.length?rows[0].wk:0, done=weekFinal(WEEK);
-  return grpChip()+`<div class="card scorestbl"><table><thead><tr><th class="l">Name</th><th>Wk ${WEEK}</th><th title="Most points still possible this week">Max</th><th>TB</th><th>Year</th><th>$ to date</th></tr></thead><tbody>`+
+  return `<div class="card scorestbl"><table><thead><tr><th class="l">Name</th><th>Wk ${WEEK}</th><th title="Most points still possible this week">Max</th><th>TB</th><th>Year</th><th>$ to date</th></tr></thead><tbody>`+
     rows.map(r=>`<tr class="${r.wk===max&&max>0?'top':''}"><td class="l">${esc(r.n)}${gtag(r.n)}${r.n===bookieName(WEEK)?' <span title="Bookie">★</span>':''}</td><td class="${weekFinal(WEEK)&&r.wk<=3?'neg':''}"><b>${r.wk}</b>${weekFinal(WEEK)&&r.wk<=3?' HTC':''}</td><td class="${done?'':((r.alive!=null?r.alive:r.mx>=max)?'alive':'outrun')}">${r.mx}</td><td>${r.tb==null?'':r.tb}</td><td>${r.yr}</td><td>${money(r.m)}</td></tr>`).join('')+
     '</tbody></table>'+(done?'':`<div class="foot" style="text-align:left;margin:6px 10px 8px"><b>Max</b> = most points still possible this week if every remaining game goes their way. <b>Green</b> = can still win or tie for the week (it checks everyone’s actual picks, so a rival who picked the same side gains too); <s>struck through</s> = can’t catch the leader.</div>`)+'</div>';
 }
@@ -344,20 +345,20 @@ function renderStand(){
     const leaders=S.filter(r=>r[2]===top).map(r=>r[1]), losers=S.filter(r=>r[2]===bot).map(r=>r[1]);
     pod=`<div class="podium"><div class="pod"><div class="lbl">🏆 Current #1</div>${cupSVG()}<div class="nm">${esc(leaders.join(' & '))}</div><div class="pts">${top} pts</div></div>
       <div class="pod last"><div class="lbl">Last place</div>${loserSVG()}<div class="nm">${esc(losers.join(' & '))}</div><div class="pts">${bot} pts</div></div></div>`; }
-  return grpChip()+pod+`<div class="card standtbl" style="margin-bottom:0"><table><thead><tr><th>#</th><th class="l">Name</th><th>Pts</th><th>Behind</th><th>Wks Won</th><th>Won/Lost</th><th>Total shots</th><th title="Missed-push shots">🥃</th><th title="Toilet shots (missed picks)">🚽</th><th title="Hind Tit Club entries — one shot each">HTC</th></tr></thead><tbody>`+
+  return grpBar()+pod+`<div class="card standtbl" style="margin-bottom:0"><table><thead><tr><th>#</th><th class="l">Name</th><th>Pts</th><th>Behind</th><th>Wks Won</th><th>Won/Lost</th><th>Total shots</th><th title="Missed-push shots">🥃</th><th title="Toilet shots (missed picks)">🚽</th><th title="Hind Tit Club entries — one shot each">HTC</th></tr></thead><tbody>`+
     D.standings.map(r=>`<tr class="${r[3]===0?'top':''}"><td>${r[0]}</td><td class="l">${esc(r[1])}</td><td><b>${r[2]}</b></td><td>${r[3]===0?'—':'−'+Math.abs(r[3])}</td><td>${r[4]}</td><td>${money(r[5])}</td><td><b>${(()=>{const t=(Number(r[6])||0)+toiletWeeks(r[1]).length+(Number(r[7])||0);return t?t:'';})()}</b></td><td>${r[6]?r[6]:''}</td><td>${(()=>{const t=toiletWeeks(r[1]).length;return t?t:'';})()}</td><td>${r[7]?r[7]:''}</td></tr>`).join('')+
     `</tbody></table><div class="foot" style="margin:10px 8px 14px">1 point per correct pick, 2 for a correct push · Week winner +$85, others −$5 · Correct push +$85, missed push −$5 (and a shot 🥃) · HTC entry −$5 (and a shot) · Missing any pick in a week = one toilet shot 🚽 · Total shots = 🥃 + 🚽 + HTC</div></div>`;
 }
 
 function renderStandMixed(){
   const rows=people().map(standRow).sort((a,b)=>b.pts-a.pts||a.n.localeCompare(b.n));
-  if(!rows.length) return grpChip()+'<div class="card" style="padding:16px">No Friends &amp; Family players yet.</div>';
+  if(!rows.length) return grpBar()+'<div class="card" style="padding:16px">No Friends &amp; Family players yet.</div>';
   const top=rows[0].pts, bot=rows[rows.length-1].pts;
   rows.forEach((r,i)=>{ r.rank=i&&rows[i-1].pts===r.pts?rows[i-1].rank:i+1; r.toil=toiletWeeks(r.n).length; });
   const lead=rows.filter(r=>r.pts===top).map(r=>r.n), last=rows.filter(r=>r.pts===bot).map(r=>r.n);
   const pod=`<div class="podium"><div class="pod"><div class="lbl">🏆 Current #1</div>${cupSVG()}<div class="nm">${esc(lead.join(' & '))}</div><div class="pts">${top} pts</div></div>
       <div class="pod last"><div class="lbl">Last place</div>${loserSVG()}<div class="nm">${esc(last.join(' & '))}</div><div class="pts">${bot} pts</div></div></div>`;
-  return grpChip()+pod+`<div class="card standtbl" style="margin-bottom:0"><table><thead><tr><th>#</th><th class="l">Name</th><th>Pts</th><th>Behind</th><th>Wks Won</th><th>Won/Lost</th><th>Total shots</th><th title="Missed-push shots">🥃</th><th title="Toilet shots (missed picks)">🚽</th><th title="Hind Tit Club entries — one shot each">HTC</th></tr></thead><tbody>`+
+  return grpBar()+pod+`<div class="card standtbl" style="margin-bottom:0"><table><thead><tr><th>#</th><th class="l">Name</th><th>Pts</th><th>Behind</th><th>Wks Won</th><th>Won/Lost</th><th>Total shots</th><th title="Missed-push shots">🥃</th><th title="Toilet shots (missed picks)">🚽</th><th title="Hind Tit Club entries — one shot each">HTC</th></tr></thead><tbody>`+
     rows.map(r=>{ const tot=r.push+r.toil+r.htc;
       return `<tr class="${r.pts===top?'top':''}${isGuest(r.n)?' grow':''}"><td>${r.rank}</td><td class="l">${esc(r.n)}${gtag(r.n)}</td><td><b>${r.pts}</b></td><td>${r.pts===top?'—':'−'+(top-r.pts)}</td><td>${r.won}</td><td>${money(r.money)}</td><td><b>${tot||''}</b></td><td>${r.push||''}</td><td>${r.toil||''}</td><td>${r.htc||''}</td></tr>`; }).join('')+
     `</tbody></table><div class="foot" style="margin:10px 8px 14px">${grp()==='all'?'Everyone ranked together: league members (official numbers) and Friends &amp; Family guests <span class="gtag">F&amp;F</span>. ':''}Guests play the same rules with simulated money — weekly winner among guests +$85, others −$5, pushes and HTC as in the league, a toilet shot for a missed pick in a week they played. Bragging rights only; guests never affect the league.</div></div>`;
@@ -374,7 +375,7 @@ function renderPush(){
   const P=people(), cell={}, cor={}, mis={};
   D.picks.forEach(([w,n,g,p,pts])=>{ if(p!=='Push'||pts==null) return; const k=w+'|'+n; cell[k]=cell[k]||{c:0,m:0};
     if(pts===2){cell[k].c++;cor[n]=(cor[n]||0)+1;} else if(pts===0){cell[k].m++;mis[n]=(mis[n]||0)+1;} });
-  let h=grpChip()+'<div class="gridwrap"><table class="grid"><thead><tr><th class="stick">Wk</th>'+P.map(n=>`<th>${esc(n)}</th>`).join('')+'</tr></thead><tbody>';
+  let h=grpBar()+'<div class="gridwrap"><table class="grid"><thead><tr><th class="stick">Wk</th>'+P.map(n=>`<th>${esc(n)}</th>`).join('')+'</tr></thead><tbody>';
   pickedWeeks().forEach(w=>{ h+=`<tr><td class="stick">${w}</td>`+P.map(n=>{const c=cell[w+'|'+n]; if(!c||(c.c+c.m===0)) return '<td></td>';
       const v=c.c-c.m; return `<td class="${v>0?'ok':v<0?'bad':''}">${v>0?'+'+v:v}</td>`;}).join('')+'</tr>'; });
   h+='</tbody><tfoot>'+
@@ -384,7 +385,7 @@ function renderPush(){
   return h;
 }
 function renderHtc(){
-  const P=people(), tot={}; let h=grpChip()+'<div class="gridwrap"><table class="grid"><thead><tr><th class="stick">Wk</th>'+P.map(n=>`<th>${esc(n)}</th>`).join('')+'</tr></thead><tbody>';
+  const P=people(), tot={}; let h=grpBar()+'<div class="gridwrap"><table class="grid"><thead><tr><th class="stick">Wk</th>'+P.map(n=>`<th>${esc(n)}</th>`).join('')+'</tr></thead><tbody>';
   pickedWeeks().forEach(w=>{ const fin=weekFinal(w);
     h+=`<tr><td class="stick">${w}${fin?'':' ⏳'}</td>`+P.map(n=>{ const pts=D.wkPts[w+'|'+n]||0; const inn=fin&&pts<=3&&(!isGuest(n)||played(n,w)); if(inn) tot[n]=(tot[n]||0)+1;
       return `<td class="${inn?'bad':''}">${inn?'HTC':''}</td>`;}).join('')+'</tr>'; });
