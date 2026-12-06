@@ -1363,6 +1363,7 @@ google.script.run.withSuccessHandler(load).withFailureHandler(e=>{document.getEl
 /* ---------- Friends & Family: request, approve, see your guests (☰ → Friends & Family) ---------- */
 let GMY=null, GMSG='', GBUSY=false, GNEW={first:'',last:'',sheet:'',phone:'',email:''}, GNOTE='';
 function gReady(){ return GNEW.first.trim()&&GNEW.last.trim()&&GNEW.phone.replace(/\D/g,'').length>=10&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(GNEW.email.trim()); }
+let GSHEETED=false;                                     // true once you've typed in the Sheet name box yourself
 function gSheetGuess(){ const f=GNEW.first.trim(), l=GNEW.last.trim(); return f?(f+(l?' '+l[0].toUpperCase()+'.':'')):''; }
 function addGuestMenu(){ const m=document.getElementById('menu'); if(!m||document.getElementById('gmenu')) return;
   const b=document.createElement('button'); b.className='mitem'; b.id='gmenu'; b.textContent='👥 Friends & Family';
@@ -1378,7 +1379,7 @@ function closeGuests(){ const el=document.getElementById('gmodal'); if(el) el.cl
 function loadGuests(){ if(!ME) return; google.script.run.withSuccessHandler(j=>{ GMY=JSON.parse(j); drawGuests(); })
   .withFailureHandler(e=>{ GMSG=`<span class="moved">⚠️ ${esc(e.message)}</span>`; drawGuests(); }).getMyGuests(ME,MYPIN); }
 function guestCall(fn,...args){ GBUSY=true; GMSG=''; drawGuests();
-  google.script.run.withSuccessHandler(j=>{ GBUSY=false; GMY=JSON.parse(j); if(fn==='requestGuest'){ GNEW={first:'',last:'',sheet:'',phone:'',email:''}; GNOTE=''; GMSG='✅ Request sent — the commissioner will be notified.'; }
+  google.script.run.withSuccessHandler(j=>{ GBUSY=false; GMY=JSON.parse(j); if(fn==='requestGuest'){ GSHEETED=false; GNEW={first:'',last:'',sheet:'',phone:'',email:''}; GNOTE=''; GMSG='✅ Request sent — the commissioner will be notified.'; }
       if(fn==='decideGuest') google.script.run.withSuccessHandler(load).getAppData();
       drawGuests(); })
     .withFailureHandler(e=>{ GBUSY=false; GMSG=`<span class="moved">⚠️ ${esc(e.message)}</span>`; drawGuests(); })[fn](ME,MYPIN,...args); }
@@ -1386,7 +1387,8 @@ function guestCall(fn,...args){ GBUSY=true; GMSG=''; drawGuests();
 document.addEventListener('focusin',e=>{ const m=e.target.closest&&e.target.closest('#gmodal'); if(!m) return; m.classList.add('kb');
   setTimeout(()=>{ try{ e.target.scrollIntoView({block:'center',behavior:'smooth'}); }catch(x){} },300); });
 document.addEventListener('focusout',e=>{ const m=e.target.closest&&e.target.closest('#gmodal'); if(m) setTimeout(()=>{ if(!m.contains(document.activeElement)||!/INPUT|TEXTAREA/.test(document.activeElement.tagName)) m.classList.remove('kb'); },200); });
-function gFormSync(){ const s=document.getElementById('gsheet'); if(s&&!GNEW.sheet) s.value=gSheetGuess(); const b=document.getElementById('greq'); if(b) b.disabled=GBUSY||!gReady(); }
+function gFormSync(){ const s=document.getElementById('gsheet');
+  if(s){ if(!GSHEETED) s.value=gSheetGuess(); s.placeholder=gSheetGuess()?'Sheet name — blank uses "'+gSheetGuess()+'"':'Sheet name (how they show in the app)'; } const b=document.getElementById('greq'); if(b) b.disabled=GBUSY||!gReady(); }
 function gWho(g){ const full=[g.first,g.last].filter(Boolean).join(' '); return `<b>${esc(g.name)}</b>${full&&full!==g.name?` <span class="muted" style="font-size:12px">${esc(full)}</span>`:''}${g.phone?` <a class="muted" style="font-size:12px" href="tel:${esc(String(g.phone).replace(/[^0-9+]/g,''))}">${esc(g.phone)}</a>`:''}${g.email?` <span class="muted" style="font-size:12px">${esc(g.email)}</span>`:''}`; }
 function drawGuests(){
   const el=document.getElementById('gbody'); if(!el) return;
@@ -1398,12 +1400,12 @@ function drawGuests(){
     h+=`<div class="sec"><h3 style="margin:0 0 6px">Request guest access</h3>
       <div class="gform"><input type="text" placeholder="First name" value="${esc(GNEW.first)}" oninput="GNEW.first=this.value;gFormSync()" maxlength="25" autocomplete="off">
       <input type="text" placeholder="Last name" value="${esc(GNEW.last)}" oninput="GNEW.last=this.value;gFormSync()" maxlength="25" autocomplete="off"></div>
-      <input id="gsheet" type="text" placeholder="Sheet name (how they show in the app)" value="${esc(GNEW.sheet||gSheetGuess())}" oninput="GNEW.sheet=this.value;gFormSync()" maxlength="30" autocomplete="off" style="margin-top:6px">
+      <input id="gsheet" type="text" placeholder="Sheet name (how they show in the app)" value="${esc(GSHEETED?GNEW.sheet:gSheetGuess())}" oninput="GSHEETED=true;GNEW.sheet=this.value;gFormSync()" maxlength="30" autocomplete="off" style="margin-top:6px">
       <input type="tel" placeholder="Phone" value="${esc(GNEW.phone)}" oninput="GNEW.phone=this.value;gFormSync()" maxlength="25" autocomplete="off" style="margin-top:6px">
       <input type="email" placeholder="Email" value="${esc(GNEW.email)}" oninput="GNEW.email=this.value;gFormSync()" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-top:6px">
       <div class="muted" style="font-size:12px;margin-top:4px">All fields are required except the note. The sheet name fills in as first name + last initial; change it if you like.</div>
       <input type="text" placeholder="Note for the commissioner (optional)" value="${esc(GNOTE)}" oninput="GNOTE=this.value" maxlength="200" autocomplete="off" style="margin-top:6px">
-      <button class="gobtn" id="greq" ${GBUSY||!gReady()?'disabled':''} onclick="guestCall('requestGuest',Object.assign({},GNEW,{sheet:GNEW.sheet||gSheetGuess()}),GNOTE)">${GBUSY?'Sending…':'Request access'}</button>
+      <button class="gobtn" id="greq" ${GBUSY||!gReady()?'disabled':''} onclick="guestCall('requestGuest',Object.assign({},GNEW,{sheet:(GSHEETED?GNEW.sheet.trim():'')||gSheetGuess()}),GNOTE)">${GBUSY?'Sending…':'Request access'}</button>
       <div class="foot">You'll be their sponsor. Once approved, their PIN shows below — send them the app link and their PIN.</div></div>`;
     const mine=(GMY&&GMY.mine)||[];
     h+=`<div class="sec"><h3 style="margin:0 0 6px">Your guests</h3>${GMY?(mine.length?mine.map(g=>`<div class="grow2">${gWho(g)}${st(g.status)}${g.pin?`<span class="gpinv">PIN <b>${esc(g.pin)}</b></span>`:''}</div>`).join(''):'<div class="muted" style="font-size:13px">None yet.</div>'):spinner('Loading…',1)}</div>`;
