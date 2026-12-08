@@ -836,7 +836,7 @@ function weekRecap(w){
     const row=(r,icon)=>`<div class="pushrow"><span class="pico">${icon}</span><b>${esc(r.n)}</b><span class="muted">${r.short}</span></div>`;
     out+=`<div class="wkbox pushbox"><div class="wkbl">Pushes</div>${hits.map(r=>row(r,'✅')).join('')}${misses.map(r=>row(r,'🥃')).join('')}</div>`;
   }
-  return out+guestRecap(w);
+  return out;                                            // league only — no Friends & Family box on Home
 }
 function guestRecap(w){                                 // Friends & Family box under the league's recap
   if(!hasGuests()) return ''; const gw=guestWeek(w); if(!gw.players.length) return '';
