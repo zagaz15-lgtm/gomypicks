@@ -60,7 +60,7 @@ function load_(json){
   setTimeout(updateBoardDot,0); setTimeout(updateSignBtn,0);
   if(WEEK==null||WEEKAUTO) WEEK=autoHomeWeek();     // same timing as Home: a finished week stays up until Wednesday
   render();
-  addGuestMenu();
+  addGuestMenu(); addSideBetMenu();
   if(!window.__gmpReady){ window.__gmpReady=true;     // first load: tell the front door (ends the opening animation), then warm up the other screens
     try{ if(window.top!==window) window.top.postMessage({pickemReady:1},'*'); }catch(e){}
     setTimeout(prefetch,800); }
@@ -1420,3 +1420,42 @@ function drawGuests(){
   if(GMSG) h+=`<div class="sec" style="font-size:13px">${GMSG}</div>`;
   el.innerHTML=h;
 }
+
+/* ---------- Side Bets (☰ → 🤝 Side Bets): the yearly bets from the "Side Bets" tab, with a live wins tally ---------- */
+let SB=null, SBMSG='', SBSEASON=null;
+function addSideBetMenu(){ const m=document.getElementById('menu'); if(!m||document.getElementById('sbmenu')) return;
+  const b=document.createElement('button'); b.className='mitem'; b.id='sbmenu'; b.textContent='🤝 Side Bets';
+  b.onclick=()=>{ toggleMenu(false); openSideBets(); };
+  const g=document.getElementById('gmenu'), sep=m.querySelector('.msep'); m.insertBefore(b,g?g.nextSibling:(sep||null)); }
+function openSideBets(){
+  let el=document.getElementById('sbmodal');
+  if(!el){ el=document.createElement('div'); el.id='sbmodal'; el.className='modal hidden';
+    el.innerHTML='<div class="sheetm"><div class="mhead"><button onclick="closeSideBets()">✕ Close</button><b>Side Bets</b><span style="width:60px"></span></div><div class="mbody" id="sbbody"></div></div>';
+    el.addEventListener('click',e=>{ if(e.target===el) closeSideBets(); }); document.body.appendChild(el); }
+  el.classList.remove('hidden'); document.body.style.overflow='hidden'; SBMSG=''; drawSideBets();
+  google.script.run.withSuccessHandler(j=>{ SB=JSON.parse(j); drawSideBets(); })
+    .withFailureHandler(e=>{ SBMSG=`<span class="moved">⚠️ ${esc(e.message)}</span>`; drawSideBets(); }).getSideBets(); }
+function closeSideBets(){ const el=document.getElementById('sbmodal'); if(el) el.classList.add('hidden'); document.body.style.overflow=''; }
+function sbPts(n){ const r=(D&&D.standings||[]).find(x=>x[1]===n); return r?Number(r[2])||0:0; }
+function sbTally(b){
+  if(!b.sides||String(b.season)!==String(SB.season)) return '';
+  const sides=b.sides.map(s=>({...s,tot:s.names.reduce((a,n)=>a+sbPts(n),0)})), top=Math.max(...sides.map(s=>s.tot));
+  const lead=sides.filter(s=>s.tot===top).length===1;
+  return `<div class="sbtally">${sides.map(s=>`<div class="sbside${lead&&s.tot===top?' lead':''}"><div class="sbsl"><b>${esc(s.label)}</b><span class="sbtot">${s.tot}</span></div>
+    <div class="sbmem">${s.names.map(n=>`${esc(n)} ${sbPts(n)}`).join(' · ')}${s.unknown.length?` <span class="moved">· not found: ${s.unknown.map(esc).join(', ')}</span>`:''}</div></div>`).join('')}
+    <div class="muted" style="font-size:12px">${b.winners?'Final wins':(lead?`${esc(sides.find(s=>s.tot===top).label)} ahead by ${top-Math.max(...sides.filter(s=>s.tot!==top).map(s=>s.tot),0)}`:'All square')} · season wins from Standings</div></div>`; }
+function drawSideBets(){
+  const el=document.getElementById('sbbody'); if(!el) return;
+  if(!SB){ el.innerHTML=(SBMSG?`<div class="sec">${SBMSG}</div>`:'')+(SBMSG?'':spinner('Loading side bets…',1)); return; }
+  const seasons=[...new Set(SB.bets.map(b=>String(b.season)).concat(String(SB.season)))].sort((a,b)=>b-a);
+  const cur=SBSEASON||String(SB.season), bets=SB.bets.filter(b=>String(b.season)===cur);
+  const amt=a=>a===''?'':typeof a==='number'?'$'+a.toLocaleString():esc(a);
+  let h=`<div class="sbtop"><span class="muted" style="font-size:13px">Bets between members for the season.</span>${seasons.length>1?`<label class="grpsel"><select aria-label="Season" onchange="SBSEASON=this.value;drawSideBets()">${seasons.map(s=>`<option${s===cur?' selected':''}>${s}</option>`).join('')}</select></label>`:''}</div>`;
+  if(SBMSG) h+=`<div class="sec">${SBMSG}</div>`;
+  h+=bets.length?bets.map(b=>{ const done=!!b.winners;
+    return `<div class="sec sbbet"><div class="sbhd"><div><b>${esc(b.proposer||'—')}</b> <span class="muted">vs</span> <b>${esc(b.takers||'—')}</b></div>${b.amount!==''?`<span class="sbamt">${amt(b.amount)}</span>`:''}</div>
+      ${b.notes?`<div class="sbnote">${esc(b.notes)}</div>`:''}${sbTally(b)}
+      <div class="sbst ${done?'won':''}">${done?(/^push$/i.test(b.winners)?'🤝 Push — no winner':'🏆 Winner'+(/,|&| and /i.test(b.winners)?'s':'')+': '+esc(b.winners)):'⏳ Open'}</div></div>`; }).join('')
+    :`<div class="sec muted">No side bets for ${esc(cur)} yet.</div>`;
+  h+=`<div class="foot">The commissioner keeps these on the Side Bets tab of the league spreadsheet.</div>`;
+  el.innerHTML=h; }
