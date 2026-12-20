@@ -188,15 +188,15 @@ function togSplit(k){ SPLIT.has(k)?SPLIT.delete(k):SPLIT.add(k); render(); }
 function pickSplit(g,mini){
   if(!picksVisible(g)) return '';
   const grp=pickGroups(g), tot=grp.a.length+grp.h.length+grp.p.length; if(!tot) return '';
-  const k=g.week+'|'+g.game, open=SPLIT.has(k), fin=g.status==='Final', ab=t=>esc((D.abbrs||{})[t]||t);
+  const k=g.week+'|'+g.game, open=SPLIT.has(k), fin=g.status==='Final', ab=t=>logo(t)||esc((D.abbrs||{})[t]||t);   // team logo (abbreviation only if there's no logo)
   const pc=n=>Math.round(n*100/tot), pa=pc(grp.a.length), pp=pc(grp.p.length), ph=100-pa-pp;
   const ca=teamColor(g.away), chc=teamColor(g.home);
   const seg=(w,bg,cls)=>w>0?`<i class="${cls||''}" style="width:${w}%;background:${bg}"></i>`:'';
   let h=`<div class="pks${mini?' mini2':''}${open?' open':''}" onclick="event.stopPropagation();togSplit('${k}')" role="button" aria-expanded="${open}">
     <div class="pkbar">${seg(pa,ca)}${seg(pp,'var(--purple)','pkp')}${seg(ph,chc)}</div>
-    <div class="pklab"><span>${mini?'':logo(g.away)}${ab(g.away)} <b>${pa}%</b></span>${grp.p.length?`<span class="pkpush">${mini?'🤝':'Push '}${pp}%</span>`:''}<span><b>${ph}%</b> ${ab(g.home)}${mini?'':logo(g.home)}<span class="pkchev">▾</span></span></div>`;
+    <div class="pklab"><span>${ab(g.away)} <b>${pa}%</b></span>${grp.p.length?`<span class="pkpush">${mini?'🤝':'Push '}${pp}%</span>`:''}<span><b>${ph}%</b> ${ab(g.home)}<span class="pkchev">▾</span></span></div>`;
   if(open){
-    const col=(t,list,win)=>`<div class="pkcol${win?' win':''}"><div class="pkhd">${logo(t)}${ab(t)} <span class="muted">(${list.length})</span></div>${list.length?list.map(n=>`<span class="pkn${n===ME?' me':''}">${esc(n)}${gtag(n)}</span>`).join(''):'<span class="muted">—</span>'}</div>`;
+    const col=(t,list,win)=>`<div class="pkcol${win?' win':''}"><div class="pkhd">${ab(t)} <span class="muted">(${list.length})</span></div>${list.length?list.map(n=>`<span class="pkn${n===ME?' me':''}">${esc(n)}${gtag(n)}</span>`).join(''):'<span class="muted">—</span>'}</div>`;
     h+=`<div class="pkwho">${col(g.away,grp.a,fin&&g.winner===g.away)}${col(g.home,grp.h,fin&&g.winner===g.home)}</div>`;
     if(grp.p.length) h+=`<div class="pkwho one"><div class="pkcol${fin&&g.winner==='Push'?' win':''}"><div class="pkhd">🤝 Push <span class="muted">(${grp.p.length})</span></div>${grp.p.map(n=>`<span class="pkn${n===ME?' me':''}">${esc(n)}${gtag(n)}</span>`).join('')}</div></div>`;
   }
