@@ -171,6 +171,13 @@ function adjOf(g,t){ const sc=t===g.away?g.as:g.hs; if(sc===''||sc==null) return
 // During a game: the team currently ahead against the spread (higher adjusted score); none if tied or not live
 function liveCov(g,t){ if(!isLive(g.status)) return false; const o=t===g.away?g.home:g.away, a=adjOf(g,t), b=adjOf(g,o);
   return a!==''&&b!==''&&a>b; }
+// live game's result if the score held: the team ahead against the spread, 'Push' if the adjusted scores are tied
+function liveRes(g){ if(!isLive(g.status)) return null; const a=adjOf(g,g.away), b=adjOf(g,g.home); if(a===''||b==='') return null;
+  return a>b?g.away:b>a?g.home:'Push'; }
+// wins this week so far plus what live games would add if every score stayed the same (1 a correct pick, 2 a correct push)
+function projPts(n,w){ let v=D.wkPts[w+'|'+n]||0;
+  D.games.forEach(g=>{ if(g.week!==w) return; const r=liveRes(g), p=(D.pickMap[w+'|'+g.game]||{})[n]; if(r&&p===r) v+=r==='Push'?2:1; });
+  return v; }
 function teamRow(g,side){
   const t=side==='a'?g.away:g.home, sc=side==='a'?g.as:g.hs, adj=adjOf(g,t);
   const fav=t!==g.dog?'−'+g.spread:'+'+g.spread;
@@ -304,13 +311,15 @@ function gridView(gs){
       h+=`<tr class="${s==='h'?'home':''}"><td class="stick tcell ${hc}">${logo(t)}<span class="tn">${esc(t)}<span class="trec">${(D.records||{})[t]?'('+esc(D.records[t])+')':''}</span></span></td><td class="${hc}">${t!==g.dog?'−'+g.spread:''}</td>
           <td class="${hc}">${sc}</td><td class="${hc}">${adj}</td>`+
         ppl.map(n=>{const p=pm[n]; let m=p===t?'X':(p==='Push'?'PUSH':''); const ok=fin&&((m==='X'&&g.winner===t)||(m==='PUSH'&&g.winner==='Push'));
-          return `<td class="${ok?'ok':''}">${m}</td>`;}).join('')+'</tr>';
+          const lv=!fin&&((m==='X'&&liveCov(g,t))||(m==='PUSH'&&liveRes(g)==='Push'));   // live: this pick is winning right now
+          return `<td class="${ok?'ok':lv?'livecov':''}">${m}</td>`;}).join('')+'</tr>';
     });
   });
   const row=(lbl,f,cls)=>`<tr${cls?` class="${cls}"`:''}><td class="stick">${lbl}</td><td></td><td></td><td></td>`+ppl.map(n=>`<td>${f(n)}</td>`).join('')+'</tr>';
   h+='</tbody><tfoot>'+
     row('Tie breaker',n=>{const v=(D.tiebreak[n]||[])[WEEK-1];return v==null?'':v;},'tbrow')+
     row('Wins this week',n=>{const v=D.wkPts[WEEK+'|'+n]||0;return weekFinal(WEEK)&&v<=3?`<span class="neg">${v} HTC</span>`:v;})+
+    (D.games.some(g=>g.week===WEEK&&liveRes(g))?row('Proj. wins',n=>projPts(n,WEEK),'projrow'):'')+
     row('Wins prev. weeks',n=>prevPts(n))+
     row('Wins this year',n=>(D.wkPts[WEEK+'|'+n]||0)+prevPts(n),'wyrow')+
     row('$ this week',n=>money(winLoseMoney(n,WEEK)))+

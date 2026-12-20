@@ -695,3 +695,7 @@ tr.grow td{background:color-mix(in srgb,#7c3aed 7%,transparent)}
 .mini .r.livecov{background:var(--blue);color:var(--blueInk)}
 .mini .r .ma{font-size:11px;font-weight:700;opacity:.75;white-space:nowrap;min-width:44px;text-align:right}
 .grid td.livecov{background:var(--blue);color:var(--blueInk)}.grid td.livecov .trec{color:var(--blueInk)}
+
+.grid tfoot tr.projrow td{color:#1d4ed8;font-weight:800}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .grid tfoot tr.projrow td{color:#7fb3ff}}
+:root[data-theme="dark"] .grid tfoot tr.projrow td{color:#7fb3ff}
