@@ -182,6 +182,26 @@ function pickGroups(g){
   people().forEach(n=>{const p=pm[n]; if(p===g.away)grp.a.push(n); else if(p===g.home)grp.h.push(n); else if(p==='Push')grp.p.push(n); else if(p)grp.n.push(n);});
   return grp;
 }
+/* League pick split under each game in List and Cards: % per team as a bar; tap to drop down who picked what */
+let SPLIT=new Set();
+function togSplit(k){ SPLIT.has(k)?SPLIT.delete(k):SPLIT.add(k); render(); }
+function pickSplit(g,mini){
+  if(!picksVisible(g)) return '';
+  const grp=pickGroups(g), tot=grp.a.length+grp.h.length+grp.p.length; if(!tot) return '';
+  const k=g.week+'|'+g.game, open=SPLIT.has(k), fin=g.status==='Final', ab=t=>esc((D.abbrs||{})[t]||t);
+  const pc=n=>Math.round(n*100/tot), pa=pc(grp.a.length), pp=pc(grp.p.length), ph=100-pa-pp;
+  const ca=teamColor(g.away), chc=teamColor(g.home);
+  const seg=(w,bg,cls)=>w>0?`<i class="${cls||''}" style="width:${w}%;background:${bg}"></i>`:'';
+  let h=`<div class="pks${mini?' mini2':''}${open?' open':''}" onclick="event.stopPropagation();togSplit('${k}')" role="button" aria-expanded="${open}">
+    <div class="pkbar">${seg(pa,ca)}${seg(pp,'var(--purple)','pkp')}${seg(ph,chc)}</div>
+    <div class="pklab"><span>${mini?'':logo(g.away)}${ab(g.away)} <b>${pa}%</b></span>${grp.p.length?`<span class="pkpush">${mini?'🤝':'Push '}${pp}%</span>`:''}<span><b>${ph}%</b> ${ab(g.home)}${mini?'':logo(g.home)}<span class="pkchev">▾</span></span></div>`;
+  if(open){
+    const col=(t,list,win)=>`<div class="pkcol${win?' win':''}"><div class="pkhd">${logo(t)}${ab(t)} <span class="muted">(${list.length})</span></div>${list.length?list.map(n=>`<span class="pkn${n===ME?' me':''}">${esc(n)}${gtag(n)}</span>`).join(''):'<span class="muted">—</span>'}</div>`;
+    h+=`<div class="pkwho">${col(g.away,grp.a,fin&&g.winner===g.away)}${col(g.home,grp.h,fin&&g.winner===g.home)}</div>`;
+    if(grp.p.length) h+=`<div class="pkwho one"><div class="pkcol${fin&&g.winner==='Push'?' win':''}"><div class="pkhd">🤝 Push <span class="muted">(${grp.p.length})</span></div>${grp.p.map(n=>`<span class="pkn${n===ME?' me':''}">${esc(n)}${gtag(n)}</span>`).join('')}</div></div>`;
+  }
+  return h+'</div>';
+}
 function dkText(g){
   if(g.line==null) return '';
   const fav=g.line<0?g.home:g.line>0?g.away:null; const now=fav?fav+' −'+Math.abs(g.line):'PK';
@@ -194,13 +214,13 @@ function pillFor(g){const fin=g.status==='Final';
 function gameCard(g){
   const grp=pickGroups(g), dk=dkText(g), gi=D.games.indexOf(g);
   return `<div class="card tap" onclick="openGame(${gi})">${teamRow(g,'a')}${teamRow(g,'h')}
-    <div class="meta">${pillFor(g)}<span>${picksVisible(g)?`${grp.a.length} – ${grp.h.length}${grp.p.length?' · '+grp.p.length+' push':''}`:'<svg class="lockic" viewBox="0 0 11 12" aria-hidden="true"><rect x="1" y="5" width="9" height="7" rx="1.5" fill="currentColor"/><path d="M3 5V3.5a2.5 2.5 0 0 1 5 0V5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>picks hidden'}${g.tb?' · tiebreak':''}${dk?' · '+dk:''} ›</span></div></div>`;
+    ${pickSplit(g)}<div class="meta">${pillFor(g)}<span>${picksVisible(g)?`${grp.a.length} – ${grp.h.length}${grp.p.length?' · '+grp.p.length+' push':''}`:'<svg class="lockic" viewBox="0 0 11 12" aria-hidden="true"><rect x="1" y="5" width="9" height="7" rx="1.5" fill="currentColor"/><path d="M3 5V3.5a2.5 2.5 0 0 1 5 0V5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>picks hidden'}${g.tb?' · tiebreak':''}${dk?' · '+dk:''} ›</span></div></div>`;
 }
 function miniCard(g){
   const fin=g.status==='Final', gi=D.games.indexOf(g);
   const row=(t,sc)=>`<div class="r${fin&&g.winner===t?' cover':fin&&g.winner==='Push'?' pushd':''}">${logo(t)}<span class="nm">${esc(t)}</span><span class="s">${sc===''?'':sc}</span></div>`;
   const st=fin?esc('Final'):isLive(g.status)?esc(g.status):(g.spread!==''?(()=>{ const f=g.dog===g.home?g.away:g.home; return DKLOCK+`<span class="dkfav">${logo(f)}${esc((D.abbrs||{})[f]||f)} −${g.spread}</span>`; })():'');
-  return `<div class="mini" onclick="openGame(${gi})">${row(g.away,g.as)}${row(g.home,g.hs)}
+  return `<div class="mini" onclick="openGame(${gi})">${row(g.away,g.as)}${row(g.home,g.hs)}${pickSplit(g,1)}
     <div class="ft"><span class="${isLive(g.status)?'moved':''}">${st}</span><span>›</span></div></div>`;
 }
 let GSEL=new Set(), GSELOPEN=false;
