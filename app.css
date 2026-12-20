@@ -1,10 +1,10 @@
 /* Go My Picks! styles */
   :root{--bg:#f5f6f8;--card:#fff;--ink:#1c2230;--muted:#6b7280;--line:#e3e6eb;--navy:#1F3864;--head:#05070d;--turfA:#2f7a33;--turfB:#2a6e2e;
-        --green:#d4f1dc;--greenInk:#14532d;--purple:#e9ddff;--purpleInk:#4c1d95;--yellow:#fff3c4;--gold:#ffe8a3;--red:#c00000;--chip:#eef1f5;color-scheme:light}
+        --green:#d4f1dc;--greenInk:#14532d;--purple:#e9ddff;--purpleInk:#4c1d95;--blue:#dbeafe;--blueInk:#1e3a8a;--yellow:#fff3c4;--gold:#ffe8a3;--red:#c00000;--chip:#eef1f5;color-scheme:light}
   @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#111418;--card:#1b2027;--ink:#e8ebef;--muted:#9aa3ad;--line:#2c333c;
-        --navy:#8fb0ff;--head:#030409;--turfA:#215a25;--turfB:#1d4d21;--green:#1e4d2e;--greenInk:#b8f0c8;--purple:#3b2a5c;--purpleInk:#dccbff;--yellow:#4a3f12;--gold:#5a4a14;--red:#ff7b7b;--chip:#262c35;color-scheme:dark}}
+        --navy:#8fb0ff;--head:#030409;--turfA:#215a25;--turfB:#1d4d21;--green:#1e4d2e;--greenInk:#b8f0c8;--purple:#3b2a5c;--purpleInk:#dccbff;--blue:#1e3a5f;--blueInk:#cfe3ff;--yellow:#4a3f12;--gold:#5a4a14;--red:#ff7b7b;--chip:#262c35;color-scheme:dark}}
   :root[data-theme="dark"]{--bg:#111418;--card:#1b2027;--ink:#e8ebef;--muted:#9aa3ad;--line:#2c333c;
-        --navy:#8fb0ff;--head:#030409;--turfA:#215a25;--turfB:#1d4d21;--green:#1e4d2e;--greenInk:#b8f0c8;--purple:#3b2a5c;--purpleInk:#dccbff;--yellow:#4a3f12;--gold:#5a4a14;--red:#ff7b7b;--chip:#262c35;color-scheme:dark}
+        --navy:#8fb0ff;--head:#030409;--turfA:#215a25;--turfB:#1d4d21;--green:#1e4d2e;--greenInk:#b8f0c8;--purple:#3b2a5c;--purpleInk:#dccbff;--blue:#1e3a5f;--blueInk:#cfe3ff;--yellow:#4a3f12;--gold:#5a4a14;--red:#ff7b7b;--chip:#262c35;color-scheme:dark}
   *{box-sizing:border-box}
   /* solid header color all the way to the top edge (status-bar area, overscroll and the iOS edge fade) */
   /* App shell: header stays put, only the content area scrolls */
@@ -690,3 +690,8 @@ tr.grow td{background:color-mix(in srgb,#7c3aed 7%,transparent)}
 .cmpt td.pu{color:var(--purpleInk);font-weight:700}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .cmpppl button.on{color:#111418}}
 :root[data-theme="dark"] .cmpppl button.on{color:#111418}
+
+.team.livecov{background:var(--blue);color:var(--blueInk)}.team.livecov .sp,.team.livecov .adj,.team.livecov .rec{color:var(--blueInk)}
+.mini .r.livecov{background:var(--blue);color:var(--blueInk)}
+.mini .r .ma{font-size:11px;font-weight:700;opacity:.75;white-space:nowrap;min-width:44px;text-align:right}
+.grid td.livecov{background:var(--blue);color:var(--blueInk)}.grid td.livecov .trec{color:var(--blueInk)}
