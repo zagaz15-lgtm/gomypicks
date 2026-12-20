@@ -699,3 +699,9 @@ tr.grow td{background:color-mix(in srgb,#7c3aed 7%,transparent)}
 .grid tfoot tr.projrow td{color:#1d4ed8;font-weight:800}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .grid tfoot tr.projrow td{color:#7fb3ff}}
 :root[data-theme="dark"] .grid tfoot tr.projrow td{color:#7fb3ff}
+
+.cmpt td.livecov{background:var(--blue);color:var(--blueInk)}
+.cmpsc{border-radius:5px;padding:0 4px;margin-left:-4px}.cmpsc.on{background:var(--blue);color:var(--blueInk)}.cmpsc.on .muted{color:var(--blueInk)}
+.cmpfacts .cmpproj{color:#1d4ed8}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .cmpfacts .cmpproj{color:#7fb3ff}}
+:root[data-theme="dark"] .cmpfacts .cmpproj{color:#7fb3ff}

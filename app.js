@@ -1532,28 +1532,32 @@ function drawCompare(){
   if(!seen.length){ el.innerHTML=h+`<div class="sec muted">Week ${w} picks aren't visible yet — they show once the league sheet is revealed or the game kicks off.</div>`; return; }
   // pair summaries vs the first person
   const base=sel[0];
-  const pair=o=>{ let diff=0,same=0,now=0,lo=0,hi=0,left=0,hidden=0;
+  const pair=o=>{ let diff=0,same=0,now=0,lo=0,hi=0,left=0,hidden=0,proj=0,live=0;
     gs.forEach(g=>{ const a=pk(g,base), b=pk(g,o); if(!a||!b){ if(!picksVisible(g)) hidden++; return; }
       if(a===b){ same++; return; } diff++;
       if(fin(g)) now+=cmpPts(a,g.winner)-cmpPts(b,g.winner);
-      else { left++; const ds=[g.away,g.home,'Push'].map(r=>cmpPts(a,r)-cmpPts(b,r)); lo+=Math.min(...ds); hi+=Math.max(...ds); } });
-    return {diff,same,now,lo:now+lo,hi:now+hi,left,hidden}; };
+      else { left++; const lr=liveRes(g); if(lr){ live++; proj+=cmpPts(a,lr)-cmpPts(b,lr); } const ds=[g.away,g.home,'Push'].map(r=>cmpPts(a,r)-cmpPts(b,r)); lo+=Math.min(...ds); hi+=Math.max(...ds); } });
+    return {diff,same,now,lo:now+lo,hi:now+hi,left,hidden,live,proj:now+proj}; };
   const sg=v=>v>0?'+'+v:v<0?'−'+Math.abs(v):'even';
   h+=`<div class="sec"><div class="cmphd">${esc(base)} vs…</div>${sel.slice(1).map(o=>{ const r=pair(o), wk=n=>D.wkPts[w+'|'+n]||0, pl=v=>v+(v===1?' pt':' pts');
     return `<div class="cmprow"><div class="cmpn"><b>${esc(o)}</b><span class="muted"> · ${esc(base)} ${pl(wk(base))}, ${esc(o)} ${pl(wk(o))}</span></div>
       <div class="cmpfacts"><span><b>${r.diff}</b> different</span><span><b>${r.same}</b> same</span>
       <span class="${r.now>0?'up':r.now<0?'dn':''}">so far <b>${sg(r.now)}</b></span>
+      ${r.live?`<span class="cmpproj">if scores hold <b>${sg(r.proj)}</b></span>`:''}
       ${r.left?`<span>${r.left} left: ${esc(base)} ends <b>${sg(r.lo)}</b> to <b>${sg(r.hi)}</b></span>`:`<span>${r.diff?'all decided':''}</span>`}</div>
       ${r.hidden?`<div class="muted" style="font-size:12px">${r.hidden} game${r.hidden>1?'s':''} still hidden</div>`:''}</div>`; }).join('')}
     <div class="muted" style="font-size:12px;margin-top:6px">+ means ${esc(base)} is ahead. A correct pick is 1 point, a correct push 2.</div></div>`;
   // game-by-game table
   const rows=gs.filter(g=>{ const ps=sel.map(n=>pk(g,n)); return ps.some(Boolean)&&(CMPALL||new Set(ps).size>1); });
   const cell=(g,n)=>{ const p=pk(g,n); if(!p) return `<td class="muted">${picksVisible(g)?'—':'🔒'}</td>`;
-    const st=fin(g)?(p===g.winner?'ok':'bad'):'';
+    const lr=liveRes(g), st=fin(g)?(p===g.winner?'ok':'bad'):(lr&&p===lr?'livecov':'');   // live: blue if this pick is winning right now
     return `<td class="${st}${p==='Push'?' pu':''}">${p==='Push'?'Push':(logo(p)||esc((D.abbrs||{})[p]||p))}</td>`; };
   h+=`<div class="sec"><div class="cmphd" style="display:flex;justify-content:space-between;align-items:center">${CMPALL?'All games':'Games where they differ'} <button class="linkbtn" onclick="CMPALL=!CMPALL;drawCompare()">${CMPALL?'Only differences':'Show all games'}</button></div>
     ${rows.length?`<div class="cmptw"><table class="cmpt"><thead><tr><th>Game</th>${sel.map(n=>`<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>${rows.map(g=>{
       const ab=t=>esc((D.abbrs||{})[t]||t);
-      return `<tr><td class="gm">${ab(g.away)} @ ${ab(g.home)}<div class="muted">${fin(g)?(g.winner==='Push'?'Push':'Final · '+ab(g.winner)+' covered'):isLive(g.status)?esc(g.status):'Not started'}</div></td>${sel.map(n=>cell(g,n)).join('')}</tr>`; }).join('')}</tbody></table></div>`
+      const hasSc=g.as!==''&&g.as!=null&&g.hs!==''&&g.hs!=null, lr=liveRes(g);
+      const tm=t=>{ const sc=t===g.away?g.as:g.hs, adj=adjOf(g,t), on=lr===t;
+        return `<div class="cmpsc${on?' on':''}">${ab(t)} <b>${hasSc?sc:''}</b>${hasSc&&adj!==''&&Number(adj)!==Number(sc)?` <span class="muted">adj ${adj}</span>`:''}</div>`; };
+      return `<tr><td class="gm">${tm(g.away)}${tm(g.home)}<div class="muted">${fin(g)?(g.winner==='Push'?'Push':'Final · '+ab(g.winner)+' covered'):isLive(g.status)?`<span class="moved">${esc(g.status)}</span>${lr==='Push'?' · even vs spread':''}`:'Not started'}</div></td>${sel.map(n=>cell(g,n)).join('')}</tr>`; }).join('')}</tbody></table></div>`
       :`<div class="muted">They picked every visible game the same way.</div>`}</div>`;
   el.innerHTML=h; }
