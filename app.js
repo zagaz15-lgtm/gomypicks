@@ -60,7 +60,7 @@ function load_(json){
   setTimeout(updateBoardDot,0); setTimeout(updateSignBtn,0);
   if(WEEK==null||WEEKAUTO) WEEK=autoHomeWeek();     // same timing as Home: a finished week stays up until Wednesday
   render();
-  addGuestMenu(); addSideBetMenu();
+  addGuestMenu(); addSideBetMenu(); addCompareMenu();
   if(!window.__gmpReady){ window.__gmpReady=true;     // first load: tell the front door (ends the opening animation), then warm up the other screens
     try{ if(window.top!==window) window.top.postMessage({pickemReady:1},'*'); }catch(e){}
     setTimeout(prefetch,800); }
@@ -147,7 +147,7 @@ function renderWeek(){
   let h=`<div class="wkhead"><div class="weeknav"><button onclick="setWeek(-1)">‹</button><div class="t"><b>Week ${WEEK}</b>
         <div>${bookieName(WEEK)?'★ Bookie: '+esc(bookieName(WEEK))+' · ':''}${fin} of ${gs.length} final${wn?' · '+esc(String(wn).indexOf('Leader:')===0?wn:'Winner: '+wn):''}</div></div>
         <button onclick="setWeek(1)">›</button></div>
-        <div class="ordrow">${orderChip()}${grpChip()}</div>
+        <div class="ordrow">${orderChip()}${grpChip()}<button class="cmpbtn" onclick="openCompare()">⚖️ Compare</button></div>
         <div class="seg"><button class="${VIEW==='games'?'on':''}" onclick="setView('games')">List</button>
         <button class="${VIEW==='cards'?'on':''}" onclick="setView('cards')">Cards</button>
         <button class="${VIEW==='grid'?'on':''}" onclick="setView('grid')">Sheet</button>
@@ -1478,4 +1478,66 @@ function drawSideBets(){
       <div class="sbst ${done?'won':''}">${done?(/^push$/i.test(b.winners)?'🤝 Push — no winner':'🏆 Winner'+(/,|&| and /i.test(b.winners)?'s':'')+': '+esc(b.winners)):'⏳ Open'}</div></div>`; }).join('')
     :`<div class="sec muted">No side bets for ${esc(cur)} yet.</div>`;
   h+=`<div class="foot">The commissioner keeps these on the Side Bets tab of the league spreadsheet.</div>`;
+  el.innerHTML=h; }
+
+/* ---------- Compare picks: pick 2+ people and a week; see where they differ and how much each can gain or lose ---------- */
+let CMP=[], CMPW=null, CMPALL=false;
+try{ CMP=JSON.parse(localStorage.getItem('gmpCompare')||'[]'); }catch(e){}
+function addCompareMenu(){ const m=document.getElementById('menu'); if(!m||document.getElementById('cmpmenu')) return;
+  const b=document.createElement('button'); b.className='mitem'; b.id='cmpmenu'; b.textContent='⚖️ Compare picks';
+  b.onclick=()=>{ toggleMenu(false); openCompare(); };
+  const sep=m.querySelector('.msep'); m.insertBefore(b,sep||null); }
+function openCompare(){
+  let el=document.getElementById('cmpmodal');
+  if(!el){ el=document.createElement('div'); el.id='cmpmodal'; el.className='modal hidden';
+    el.innerHTML='<div class="sheetm"><div class="mhead"><button onclick="closeCompare()">✕ Close</button><b>Compare picks</b><span style="width:60px"></span></div><div class="mbody" id="cmpbody"></div></div>';
+    el.addEventListener('click',e=>{ if(e.target===el) closeCompare(); }); document.body.appendChild(el); }
+  CMPW=WEEK; CMP=CMP.filter(n=>people().indexOf(n)>=0);
+  if(!CMP.length&&ME&&people().indexOf(ME)>=0) CMP=[ME];
+  el.classList.remove('hidden'); document.body.style.overflow='hidden'; drawCompare(); }
+function closeCompare(){ const el=document.getElementById('cmpmodal'); if(el) el.classList.add('hidden'); document.body.style.overflow=''; }
+function cmpTog(i){ const n=people()[i], k=CMP.indexOf(n); k>=0?CMP.splice(k,1):CMP.push(n);
+  try{ localStorage.setItem('gmpCompare',JSON.stringify(CMP)); }catch(e){} drawCompare(); }
+function cmpWeek(d){ const ws=D.weeks, i=ws.indexOf(CMPW)+d; if(i>=0&&i<ws.length){ CMPW=ws[i]; drawCompare(); } }
+// points a pick earns for a given result: 1 for a correct pick, 2 for a correct push
+function cmpPts(p,res){ return p&&p===res?(res==='Push'?2:1):0; }
+function drawCompare(){
+  const el=document.getElementById('cmpbody'); if(!el) return;
+  const w=CMPW, all=people(), sel=CMP.filter(n=>all.indexOf(n)>=0);
+  const gs=D.games.filter(g=>g.week===w).sort((a,b)=>sheetIdx(a)-sheetIdx(b));
+  const pk=(g,n)=>(D.pickMap[g.week+'|'+g.game]||{})[n]||'';
+  const fin=g=>g.status==='Final'&&g.winner;
+  let h=`<div class="cmpwk"><button onclick="cmpWeek(-1)" ${D.weeks.indexOf(w)<=0?'disabled':''}>‹</button><b>Week ${w}</b><button onclick="cmpWeek(1)" ${D.weeks.indexOf(w)>=D.weeks.length-1?'disabled':''}>›</button></div>
+    <div class="sec"><div class="muted" style="font-size:13px;margin-bottom:6px">Tap two or more people. The first one you tap is who everyone else is measured against.</div>
+    <div class="cmpppl">${all.map((n,i)=>{ const k=sel.indexOf(n); return `<button class="${k>=0?'on':''}${k===0?' base':''}" onclick="cmpTog(${i})">${esc(n)}${n===ME?' (you)':''}</button>`; }).join('')}</div>
+    ${sel.length?`<button class="linkbtn" style="margin-top:6px" onclick="CMP=[];try{localStorage.setItem('gmpCompare','[]')}catch(e){};drawCompare()">Clear</button>`:''}</div>`;
+  if(sel.length<2){ el.innerHTML=h+`<div class="sec muted">Pick at least two people to compare.</div>`; return; }
+  const seen=gs.filter(g=>sel.some(n=>pk(g,n)));
+  if(!seen.length){ el.innerHTML=h+`<div class="sec muted">Week ${w} picks aren't visible yet — they show once the league sheet is revealed or the game kicks off.</div>`; return; }
+  // pair summaries vs the first person
+  const base=sel[0];
+  const pair=o=>{ let diff=0,same=0,now=0,lo=0,hi=0,left=0,hidden=0;
+    gs.forEach(g=>{ const a=pk(g,base), b=pk(g,o); if(!a||!b){ if(!picksVisible(g)) hidden++; return; }
+      if(a===b){ same++; return; } diff++;
+      if(fin(g)) now+=cmpPts(a,g.winner)-cmpPts(b,g.winner);
+      else { left++; const ds=[g.away,g.home,'Push'].map(r=>cmpPts(a,r)-cmpPts(b,r)); lo+=Math.min(...ds); hi+=Math.max(...ds); } });
+    return {diff,same,now,lo:now+lo,hi:now+hi,left,hidden}; };
+  const sg=v=>v>0?'+'+v:v<0?'−'+Math.abs(v):'even';
+  h+=`<div class="sec"><div class="cmphd">${esc(base)} vs…</div>${sel.slice(1).map(o=>{ const r=pair(o), wk=n=>D.wkPts[w+'|'+n]||0, pl=v=>v+(v===1?' pt':' pts');
+    return `<div class="cmprow"><div class="cmpn"><b>${esc(o)}</b><span class="muted"> · ${esc(base)} ${pl(wk(base))}, ${esc(o)} ${pl(wk(o))}</span></div>
+      <div class="cmpfacts"><span><b>${r.diff}</b> different</span><span><b>${r.same}</b> same</span>
+      <span class="${r.now>0?'up':r.now<0?'dn':''}">so far <b>${sg(r.now)}</b></span>
+      ${r.left?`<span>${r.left} left: ${esc(base)} ends <b>${sg(r.lo)}</b> to <b>${sg(r.hi)}</b></span>`:`<span>${r.diff?'all decided':''}</span>`}</div>
+      ${r.hidden?`<div class="muted" style="font-size:12px">${r.hidden} game${r.hidden>1?'s':''} still hidden</div>`:''}</div>`; }).join('')}
+    <div class="muted" style="font-size:12px;margin-top:6px">+ means ${esc(base)} is ahead. A correct pick is 1 point, a correct push 2.</div></div>`;
+  // game-by-game table
+  const rows=gs.filter(g=>{ const ps=sel.map(n=>pk(g,n)); return ps.some(Boolean)&&(CMPALL||new Set(ps).size>1); });
+  const cell=(g,n)=>{ const p=pk(g,n); if(!p) return `<td class="muted">${picksVisible(g)?'—':'🔒'}</td>`;
+    const st=fin(g)?(p===g.winner?'ok':'bad'):'';
+    return `<td class="${st}${p==='Push'?' pu':''}">${p==='Push'?'Push':(logo(p)||esc((D.abbrs||{})[p]||p))}</td>`; };
+  h+=`<div class="sec"><div class="cmphd" style="display:flex;justify-content:space-between;align-items:center">${CMPALL?'All games':'Games where they differ'} <button class="linkbtn" onclick="CMPALL=!CMPALL;drawCompare()">${CMPALL?'Only differences':'Show all games'}</button></div>
+    ${rows.length?`<div class="cmptw"><table class="cmpt"><thead><tr><th>Game</th>${sel.map(n=>`<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>${rows.map(g=>{
+      const ab=t=>esc((D.abbrs||{})[t]||t);
+      return `<tr><td class="gm">${ab(g.away)} @ ${ab(g.home)}<div class="muted">${fin(g)?(g.winner==='Push'?'Push':'Final · '+ab(g.winner)+' covered'):isLive(g.status)?esc(g.status):'Not started'}</div></td>${sel.map(n=>cell(g,n)).join('')}</tr>`; }).join('')}</tbody></table></div>`
+      :`<div class="muted">They picked every visible game the same way.</div>`}</div>`;
   el.innerHTML=h; }

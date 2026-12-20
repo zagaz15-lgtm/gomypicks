@@ -668,3 +668,25 @@ tr.grow td{background:color-mix(in srgb,#7c3aed 7%,transparent)}
 .pkcol.win{background:var(--green);border-color:transparent;color:var(--greenInk)}
 .pkhd{flex-basis:100%;display:flex;align-items:center;gap:4px;font-weight:800;font-size:12px}.pkhd img{width:20px;height:20px}
 .pkn.me{font-weight:800;text-decoration:underline}
+
+.cmpbtn{border:1px solid var(--line);background:var(--chip);color:var(--muted);font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px;cursor:pointer}
+#cmpmodal{z-index:30}
+.cmpwk{display:flex;justify-content:center;align-items:center;gap:14px;margin:0 0 10px;font-size:16px}
+.cmpwk button{border:1px solid var(--line);background:var(--chip);border-radius:999px;width:34px;height:34px;font-size:18px;cursor:pointer;color:inherit}.cmpwk button:disabled{opacity:.35}
+.cmpppl{display:flex;flex-wrap:wrap;gap:6px}
+.cmpppl button{border:1px solid var(--line);background:var(--chip);color:inherit;border-radius:999px;padding:5px 11px;font-size:13px;cursor:pointer}
+.cmpppl button.on{background:var(--navy);border-color:var(--navy);color:#fff}.cmpppl button.base{background:var(--gold);border-color:var(--gold);color:#1c2230;font-weight:800}
+.linkbtn{border:0;background:none;color:var(--navy);font-weight:700;font-size:13px;cursor:pointer;padding:0}
+.cmphd{font-weight:800;margin-bottom:6px}
+.cmprow{border-top:1px solid var(--line);padding:8px 0}.cmprow:first-of-type{border-top:0}
+.cmpfacts{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin-top:3px}
+.cmpfacts .up{color:var(--greenInk)}.cmpfacts .dn{color:#b42318}
+.cmptw{overflow-x:auto}
+.cmpt{border-collapse:collapse;width:100%;font-size:13px}
+.cmpt th,.cmpt td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+.cmpt th:first-child,.cmpt td.gm{text-align:left}.cmpt td.gm .muted{font-size:11px}
+.cmpt td img{width:26px;height:26px;vertical-align:middle}
+.cmpt td.ok{background:var(--green);color:var(--greenInk)}.cmpt td.bad{background:rgba(220,38,38,.13)}
+.cmpt td.pu{color:var(--purpleInk);font-weight:700}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .cmpppl button.on{color:#111418}}
+:root[data-theme="dark"] .cmpppl button.on{color:#111418}
