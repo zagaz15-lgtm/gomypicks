@@ -228,7 +228,7 @@ function gameCard(g){
 }
 function miniCard(g){
   const fin=g.status==='Final', gi=D.games.indexOf(g);
-  const row=(t,sc)=>{ const adj=adjOf(g,t); return `<div class="r${fin&&g.winner===t?' cover':fin&&g.winner==='Push'?' pushd':liveCov(g,t)?' livecov':''}">${logo(t)}<span class="nm">${esc(t)}</span><span class="s">${sc===''?'':sc}</span>${adj===''?'':`<span class="ma">adj ${adj}</span>`}</div>`; };
+  const row=(t,sc)=>{ const adj=adjOf(g,t); return `<div class="r${fin&&g.winner===t?' cover':fin&&g.winner==='Push'?' pushd':liveCov(g,t)?' livecov':''}">${logo(t)}<span class="nm" title="${esc(t)}">${esc((D.abbrs||{})[t]||t)}</span><span class="s">${sc===''?'':sc}</span>${adj===''?'':`<span class="ma">adj ${adj}</span>`}</div>`; };
   const st=fin?esc('Final'):isLive(g.status)?esc(g.status):(g.spread!==''?(()=>{ const f=g.dog===g.home?g.away:g.home; return DKLOCK+`<span class="dkfav">${logo(f)}${esc((D.abbrs||{})[f]||f)} −${g.spread}</span>`; })():'');
   return `<div class="mini" onclick="openGame(${gi})">${row(g.away,g.as)}${row(g.home,g.hs)}${pickSplit(g,1)}
     <div class="ft"><span class="${isLive(g.status)?'moved':''}">${st}</span><span>›</span></div></div>`;
