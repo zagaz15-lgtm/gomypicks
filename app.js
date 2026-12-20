@@ -986,7 +986,11 @@ function renderHome(){
           const lockA=fav&&fav===aw?'−'+g.spread:'', lockH=fav&&fav===hm?'−'+g.spread:'';
           const showSc=ev.state!=='pre';
           const cov=t=>g&&g.status==='Final'&&g.winner===t;
-          const tr=(t,sc,ln)=>`<div class="tr${cov(t)?' cover':''}" style="${cov(t)?'background:var(--green);color:var(--greenInk);border-radius:6px;padding:2px 4px':''}">${logo(t)}<span class="nm">${esc(t)} <span class="rec">(${esc((D.records||{})[t]||'')})</span></span><span class="sc">${showSc&&sc!=null&&sc!==''?sc:''}</span></div>`;
+          // in progress: team ahead against the spread, from this screen's live scores
+          const lc=t=>{ if(!g||ev.state!=='in'||g.spread===''||ev.as==null||ev.hs==null||ev.as===''||ev.hs==='') return false;
+            const adj=(tm,sc)=>tm===g.dog?Number(sc):Number(sc)-Number(g.spread), a=adj(aw,ev.as), b=adj(hm,ev.hs);
+            return t===aw?a>b:b>a; };
+          const tr=(t,sc,ln)=>`<div class="tr${cov(t)?' cover':lc(t)?' livecov':''}" style="${cov(t)?'background:var(--green);color:var(--greenInk);border-radius:6px;padding:2px 4px':lc(t)?'background:var(--blue);color:var(--blueInk);border-radius:6px;padding:2px 4px':''}">${logo(t)}<span class="nm">${esc(t)} <span class="rec">(${esc((D.records||{})[t]||'')})</span></span><span class="sc">${showSc&&sc!=null&&sc!==''?sc:''}</span></div>`;
           const kick=ev.state==='pre'?new Date(ev.date).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+(ev.tv?' · '+ev.tv:''):(ev.state==='in'?`<span class="moved">${esc(ev.detail)}</span>`:'Final');
           const place=[ev.venue,[ev.city,ev.st].filter(Boolean).join(', ')+(isIntl(ev)&&ev.country?(ev.city?', ':'')+ev.country:'')].filter(Boolean).join(' · ');
           const wx=ev.indoor?'🏟️ Indoors':(ev.weather&&(ev.weather.temp!=null||ev.weather.text)?`🌤️ ${ev.weather.temp!=null?ev.weather.temp+'° ':''}${esc(ev.weather.text||'')}`:'');
