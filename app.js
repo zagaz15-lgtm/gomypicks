@@ -21,7 +21,7 @@ const spinner=(msg,sm)=>`<div class="spin${sm?' sm':''}">${throwSVG()}${msg||'Lo
    went out — the order we read picks off in); "live" = by current NFL kickoff time (follows schedule changes/flexes). */
 let GORDER='sheet'; try{ GORDER=localStorage.getItem('gmpOrder')||'sheet'; }catch(e){}
 function setOrder(o){ GORDER=o; try{ localStorage.setItem('gmpOrder',o); }catch(e){} render(); }
-function orderChip(){ return `<span class="ordtog" role="group" aria-label="Game order"><button class="${GORDER==='sheet'?'on':''}" onclick="setOrder('sheet')">Sheet order</button><button class="${GORDER==='live'?'on':''}" onclick="setOrder('live')">Live order</button></span>`; }
+function orderChip(){ return `<label class="grpsel"><select aria-label="Game order" onchange="setOrder(this.value)"><option value="sheet"${GORDER==='sheet'?' selected':''}>Order: Sheet</option><option value="live"${GORDER==='live'?' selected':''}>Order: Live</option></select></label>`; }
 // position on the printed league sheet (Games tab column U "Sheet #"); falls back to the Games tab row order
 function sheetIdx(g){ return g.sheetNo!=null&&!isNaN(g.sheetNo)?g.sheetNo:1000+D.games.indexOf(g); }
 function kickOf(g){ const ev=(Array.isArray(HS[g.week])?HS[g.week]:[]).find(e=>e.espnHome===g.espnHome); return ev&&ev.date?new Date(ev.date).getTime():null; }
