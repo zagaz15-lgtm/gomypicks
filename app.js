@@ -1472,27 +1472,46 @@ function openSideBets(){
   google.script.run.withSuccessHandler(j=>{ SB=JSON.parse(j); drawSideBets(); })
     .withFailureHandler(e=>{ SBMSG=`<span class="moved">⚠️ ${esc(e.message)}</span>`; drawSideBets(); }).getSideBets(); }
 function closeSideBets(){ const el=document.getElementById('sbmodal'); if(el) el.classList.add('hidden'); document.body.style.overflow=''; }
-function sbPts(n){ const r=(D&&D.standings||[]).find(x=>x[1]===n); return r?Number(r[2])||0:0; }
-function sbTally(b){
-  if(!b.sides||String(b.season)!==String(SB.season)) return '';
-  const sides=b.sides.map(s=>({...s,tot:s.names.reduce((a,n)=>a+sbPts(n),0)})), top=Math.max(...sides.map(s=>s.tot));
-  const lead=sides.filter(s=>s.tot===top).length===1;
-  return `<div class="sbtally">${sides.map(s=>`<div class="sbside${lead&&s.tot===top?' lead':''}"><div class="sbsl"><b>${esc(s.label)}</b><span class="sbtot">${s.tot}</span></div>
-    <div class="sbmem">${s.names.map(n=>`${esc(n)} ${sbPts(n)}`).join(' · ')}${s.unknown.length?` <span class="moved">· not found: ${s.unknown.map(esc).join(', ')}</span>`:''}</div></div>`).join('')}
-    <div class="muted" style="font-size:12px">${b.winners?'Final wins':(lead?`${esc(sides.find(s=>s.tot===top).label)} ahead by ${top-Math.max(...sides.filter(s=>s.tot!==top).map(s=>s.tot),0)}`:'All square')} · season wins from Standings</div></div>`; }
+let SBWHO='';
+const sbAmt=a=>a===''||a==null?'':typeof a==='number'?'$'+a.toLocaleString():esc(a);
+const sbMoney=v=>(v>0?'+':v<0?'−':'')+'$'+Math.abs(v).toLocaleString();
+function sbNet(bets,n){ let net=0, settled=0, items=[];
+  bets.forEach(b=>{ const v=(b.money||{})[n]||0; net+=v; if(b.settled) settled+=v;
+    (b.items||[]).forEach(i=>{ if(i.winN.indexOf(n)>=0) items.push({dir:'gets',what:i.what,from:i.lose}); if(i.loseN.indexOf(n)>=0) items.push({dir:'owes',what:i.what,to:i.win}); }); });
+  return {net,settled,items}; }
+function sbIn(b,n){ return (b.rows||[]).some(x=>x.aN.indexOf(n)>=0||x.bN.indexOf(n)>=0); }
+function sbRow(b,x){ const who=SBWHO, mine=who&&(x.aN.indexOf(who)>=0||x.bN.indexOf(who)>=0);
+  if(who&&!mine&&b.rows.length>1) return '';
+  const side=(k)=>{ const lab=k==='a'?x.a:x.b, v=k==='a'?x.av:x.bv, sub=k==='a'?x.as:x.bs, on=x.lead===k;
+    return `<div class="sbs${on?' lead':''}"><div class="sbsl"><b>${esc(lab)}</b><span class="sbtot">${v===''||v==null?'':esc(String(v))}</span></div>${sub?`<div class="sbmem">${esc(sub)}</div>`:''}</div>`; };
+  return `<div class="sbmu">${side('a')}<span class="sbvs">vs</span>${side('b')}</div>`; }
 function drawSideBets(){
   const el=document.getElementById('sbbody'); if(!el) return;
   if(!SB){ el.innerHTML=(SBMSG?`<div class="sec">${SBMSG}</div>`:'')+(SBMSG?'':spinner('Loading side bets…',1)); return; }
   const seasons=[...new Set(SB.bets.map(b=>String(b.season)).concat(String(SB.season)))].sort((a,b)=>b-a);
-  const cur=SBSEASON||String(SB.season), bets=SB.bets.filter(b=>String(b.season)===cur);
-  const amt=a=>a===''?'':typeof a==='number'?'$'+a.toLocaleString():esc(a);
-  let h=`<div class="sbtop"><span class="muted" style="font-size:13px">Bets between members for the season.</span>${seasons.length>1?`<label class="grpsel"><select aria-label="Season" onchange="SBSEASON=this.value;drawSideBets()">${seasons.map(s=>`<option${s===cur?' selected':''}>${s}</option>`).join('')}</select></label>`:''}</div>`;
+  const cur=SBSEASON||String(SB.season), all=SB.bets.filter(b=>String(b.season)===cur);
+  const ppl=[...new Set(all.flatMap(b=>(b.rows||[]).flatMap(x=>x.aN.concat(x.bN))))].sort((a,b)=>a.localeCompare(b));
+  if(SBWHO&&ppl.indexOf(SBWHO)<0) SBWHO='';
+  const bets=SBWHO?all.filter(b=>sbIn(b,SBWHO)):all;
+  let h=`<div class="sbtop"><label class="grpsel${SBWHO?' on':''}"><select aria-label="Person" onchange="SBWHO=this.value;drawSideBets()"><option value="">Everyone</option>${ppl.map(n=>`<option${n===SBWHO?' selected':''}>${esc(n)}</option>`).join('')}</select></label>
+    ${seasons.length>1?`<label class="grpsel"><select aria-label="Season" onchange="SBSEASON=this.value;drawSideBets()">${seasons.map(s=>`<option${s===cur?' selected':''}>${s}</option>`).join('')}</select></label>`:''}</div>`;
   if(SBMSG) h+=`<div class="sec">${SBMSG}</div>`;
-  h+=bets.length?bets.map(b=>{ const done=!!b.winners;
-    return `<div class="sec sbbet"><div class="sbhd"><div><b>${esc(b.proposer||'—')}</b> <span class="muted">vs</span> <b>${esc(b.takers||'—')}</b></div>${b.amount!==''?`<span class="sbamt">${amt(b.amount)}</span>`:''}</div>
-      ${b.notes?`<div class="sbnote">${esc(b.notes)}</div>`:''}${sbTally(b)}
-      <div class="sbst ${done?'won':''}">${done?(/^push$/i.test(b.winners)?'🤝 Push — no winner':'🏆 Winner'+(/,|&| and /i.test(b.winners)?'s':'')+': '+esc(b.winners)):'⏳ Open'}</div></div>`; }).join('')
-    :`<div class="sec muted">No side bets for ${esc(cur)} yet.</div>`;
+  // totals: one person's net, or everyone's nets
+  if(SBWHO){ const t=sbNet(bets,SBWHO);
+    h+=`<div class="sec sbsum"><div class="sbsl"><b>${esc(SBWHO)} as the bets stand</b><span class="sbnet ${t.net>0?'up':t.net<0?'dn':''}">${sbMoney(t.net)}</span></div>
+      <div class="muted" style="font-size:12.5px">${t.net>0?'Would collect $'+t.net:t.net<0?'Would pay $'+Math.abs(t.net):'All square'} across ${bets.length} bet${bets.length===1?'':'s'}${t.settled?` · settled so far ${sbMoney(t.settled)}`:''}</div>
+      ${t.items.map(i=>`<div class="sbitem">${i.dir==='gets'?'🎁 Gets':'📦 Owes'} ${esc(i.what)} ${i.dir==='gets'?'from '+esc(i.from):'to '+esc(i.to)}</div>`).join('')}</div>`; }
+  else { const nets=ppl.map(n=>({n,...sbNet(all,n)})).filter(x=>x.net||x.items.length).sort((a,b)=>b.net-a.net);
+    if(nets.length) h+=`<div class="sec"><div class="cmphd">Where everyone stands</div><div class="sbnets">${nets.map(x=>`<button onclick="SBWHO='${esc(x.n).replace(/'/g,"\\'")}';drawSideBets()"><span>${esc(x.n)}</span><b class="${x.net>0?'up':x.net<0?'dn':''}">${sbMoney(x.net)}</b></button>`).join('')}</div>
+      <div class="muted" style="font-size:12px;margin-top:6px">As the bets stand right now (open bets count whoever is ahead). Tap a name for their bets.</div></div>`; }
+  h+=bets.length?bets.map(b=>{ const done=!!b.settled, mine=SBWHO?((b.money||{})[SBWHO]||0):null;
+    return `<div class="sec sbbet"><div class="sbhd"><div><b>${esc(b.proposer||'—')}</b> <span class="muted">vs</span> <b>${esc(b.takers||'—')}</b><div class="sbkind">${esc(b.kind||'')}</div></div>
+      <div style="text-align:right">${b.amount!==''?`<span class="sbamt">${sbAmt(b.amount)}</span>`:''}${mine!=null&&mine!==0?`<div class="sbmine ${mine>0?'up':'dn'}">${esc(SBWHO)} ${sbMoney(mine)}</div>`:''}</div></div>
+      ${b.notes?`<div class="sbnote">${esc(b.notes)}</div>`:''}${b.note?`<div class="sbinfo">${esc(b.note)}</div>`:''}
+      ${(b.rows||[]).map(x=>sbRow(b,x)).join('')}
+      ${b.unknown&&b.unknown.length?`<div class="moved" style="font-size:12px;margin-top:4px">Not found: ${b.unknown.map(esc).join(', ')}</div>`:''}
+      <div class="sbst ${done?'won':''}">${done?(/^push$/i.test(b.winners)?'🤝 Push — no winner':'🏆 Winner'+(/,|&| and /i.test(b.winners)?'s':'')+': '+esc(b.winners)):(b.rows&&b.rows.length?'⏳ Open — shaded side is ahead right now':'⏳ Open')}</div></div>`; }).join('')
+    :`<div class="sec muted">No side bets for ${esc(cur)}${SBWHO?' with '+esc(SBWHO):''} yet.</div>`;
   h+=`<div class="foot">The commissioner keeps these on the Side Bets tab of the league spreadsheet.</div>`;
   el.innerHTML=h; }
 
