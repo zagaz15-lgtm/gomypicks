@@ -891,3 +891,6 @@ html.gmpdev header .brand::after{color:var(--onAccent,#0A0F1A)!important}
 .tpick img{width:26px;height:26px;object-fit:contain}.tpick b{font-size:13px;margin-left:2px;flex:1;min-width:0}
 .tpick.on{box-shadow:0 0 0 2px var(--accent) inset;border-color:var(--accent)}
 .tsw{width:14px;height:14px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+/* full-height screens (Standings, Week Sheet, Scores): run the table down to the tab bar, not a double gap above it */
+html.shell #scroller.fill{padding-bottom:0!important}
+html.shell #scroller.fill main{padding-bottom:calc(80px + var(--bpad,0px))!important}
