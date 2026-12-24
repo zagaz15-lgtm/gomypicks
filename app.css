@@ -747,3 +747,8 @@ tr.grow td{background:color-mix(in srgb,#7c3aed 7%,transparent)}
 .pastfacts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pastfacts div{display:flex;flex-direction:column;gap:2px;font-size:14px}.pastfacts .muted{font-size:12px}
 .pastnav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 .pastnav button{border:1px solid var(--line);background:var(--chip);color:inherit;border-radius:12px;padding:10px;font-weight:700;font-size:14px;cursor:pointer}
+/* Week header: Order · League · Compare evenly spaced, same gap above and below the row */
+.wkhead .weeknav{margin-bottom:8px}
+.wkhead .ordrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px;flex-wrap:nowrap}
+.wkhead .ordrow>*{flex:0 0 auto;margin:0!important}
+.wkhead .ordrow .grpsel select{width:auto}
