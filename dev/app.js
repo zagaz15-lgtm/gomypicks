@@ -1664,7 +1664,7 @@ function applyAccent(){
 }
 (function(){ const _at=applyTheme; applyTheme=function(){ _at.apply(this,arguments); setTimeout(applyAccent,0); }; })();
 try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>setTimeout(applyAccent,0)); }catch(e){}
-function setTeam(t){ MYTEAM=t||null; try{ t?localStorage.setItem('gmpTeam',t):localStorage.removeItem('gmpTeam'); }catch(e){} applyAccent(); render(); if(document.getElementById('moremodal')&&!document.getElementById('moremodal').classList.contains('hidden')) drawMore(); }
+function setTeam(t){ MYTEAM=t||null; try{ t?localStorage.setItem('gmpTeam',t):localStorage.removeItem('gmpTeam'); }catch(e){} savePrefs({team:MYTEAM||''}); applyAccent(); render(); if(document.getElementById('moremodal')&&!document.getElementById('moremodal').classList.contains('hidden')) drawMore(); }
 
 /* ---- Home hero: picks countdown, make-picks button, your season, season leader ---- */
 function homeHero(){
@@ -1740,3 +1740,20 @@ toggleMenu=function(force){ if(force===false){ const m=document.getElementById('
 (function(){ const tabs=document.querySelector('header .tabs'); if(!tabs||document.getElementById('tMore')) return;
   const b=document.createElement('button'); b.id='tMore'; b.textContent='More'; b.onclick=openMore; tabs.appendChild(b); })();
 (function(){ const _ld=load_; load_=function(j){ _ld.apply(this,arguments); applyAccent(); }; })();
+
+/* ---- preferences saved to the signed-in person (team colors, Day/Night), so they stick on every device ---- */
+let PREFFOR=null;
+function savePrefs(p){ if(!ME||!MYPIN) return; try{ google.script.run.withFailureHandler(()=>{}).setMyPrefs(ME,MYPIN,p); }catch(e){} }
+function loadPrefs(){
+  if(!ME||!MYPIN||PREFFOR===ME) return; PREFFOR=ME; const who=ME;
+  google.script.run.withSuccessHandler(j=>{ if(ME!==who) return; let p={}; try{ p=JSON.parse(j)||{}; }catch(e){}
+      // saved choice wins; a choice made on this phone before it was saved goes up to the account
+      if('team' in p){ MYTEAM=p.team||null; try{ MYTEAM?localStorage.setItem('gmpTeam',MYTEAM):localStorage.removeItem('gmpTeam'); }catch(e){} }
+      else if(MYTEAM) savePrefs({team:MYTEAM});
+      if(p.theme){ THEME=p.theme; try{ localStorage.setItem('pickemTheme',THEME); }catch(e){} }
+      else if(THEME&&THEME!=='auto') savePrefs({theme:THEME});
+      applyTheme(); applyAccent(); render(); })
+    .withFailureHandler(()=>{ PREFFOR=null; }).getMyPrefs(ME,MYPIN); }
+(function(){ const _st=setTheme; setTheme=function(t){ _st.apply(this,arguments); savePrefs({theme:t}); }; })();
+(function(){ const _sl=syncLogin; syncLogin=function(){ const r=_sl.apply(this,arguments); if(!ME) PREFFOR=null; else setTimeout(loadPrefs,0); return r; }; })();
+(function(){ const _ld2=load_; load_=function(){ const r=_ld2.apply(this,arguments); setTimeout(loadPrefs,0); return r; }; })();
