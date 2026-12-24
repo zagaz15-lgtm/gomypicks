@@ -1877,7 +1877,6 @@ function applyHoliday(){
   const hd=document.querySelector('header'), tb=document.querySelector('header .tabs');
   document.querySelectorAll('.hlights').forEach(e=>e.remove());
   if(k==='xmas'){ if(hd) hd.insertAdjacentHTML('afterbegin',holiLights('htop')); if(tb) tb.insertAdjacentHTML('afterbegin',holiLights('hnav')); }
-  try{ if(window.top!==window) window.top.postMessage({pickemHead:dark||!H.topD?H.top:H.topD,turfA:H.top,turfB:H.top},'*'); }catch(e){}
 }
 // holidays take over from the team colors while they're on
 (function(){ const _aa=applyAccent; applyAccent=function(){
@@ -1926,3 +1925,14 @@ function drawHolidays(){
       if(p.holiday){ if(holiFromCode(p.holiday)){ applyAccent(); render(); } } else if(localStorage.getItem('gmpHoli')) savePrefs({holiday:holiCode()}); }).withFailureHandler(()=>{}).getMyPrefs(who,MYPIN); }catch(e){}
   return r; }; })();
 try{ applyAccent(); }catch(e){}
+
+/* ---- the home-screen page shows a sliver above the app: keep it the same color as the app's header, whatever is on ---- */
+let EDGE='';
+function postEdge(){ try{ if(window.top===window) return; const hd=document.querySelector('header'); if(!hd) return;
+  let c=getComputedStyle(hd).backgroundColor;
+  if(!c||c==='transparent'||/rgba\(.*,\s*0\)$/.test(c)){ const k=HOLINOW; c=k?(holiDark(k)||!HOLI[k].topD?HOLI[k].top:HOLI[k].topD):getComputedStyle(document.documentElement).getPropertyValue('--head').trim()||'#0A0F1A'; }
+  if(c===EDGE) return; EDGE=c; window.top.postMessage({pickemHead:c,turfA:c,turfB:c},'*'); }catch(e){} }
+(function(){ const _a=applyAccent; applyAccent=function(){ const r=_a.apply(this,arguments); EDGE=''; postEdge(); return r; }; })();
+(function(){ const _r=render; render=function(){ const r=_r.apply(this,arguments); postEdge(); return r; }; })();
+(function(){ const _t=applyTheme; applyTheme=function(){ const r=_t.apply(this,arguments); EDGE=''; setTimeout(postEdge,30); return r; }; })();
+setTimeout(postEdge,0);
