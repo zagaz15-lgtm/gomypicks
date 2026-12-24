@@ -1505,7 +1505,7 @@ function drawSideBets(){
     if(nets.length) h+=`<div class="sec"><div class="cmphd">Where everyone stands</div><div class="sbnets">${nets.map(x=>`<button onclick="SBWHO='${esc(x.n).replace(/'/g,"\\'")}';drawSideBets()"><span>${esc(x.n)}</span><b class="${x.net>0?'up':x.net<0?'dn':''}">${x.net?sbMoney(x.net):'$0'}</b></button>`).join('')}</div>
       <div class="muted" style="font-size:12px;margin-top:6px">As the bets stand right now (open bets count whoever is ahead). Tap a name for their bets.</div></div>`; }
   h+=bets.length?bets.map(b=>{ const done=!!b.settled, mine=SBWHO?((b.money||{})[SBWHO]||0):null;
-    return `<div class="sec sbbet"><div class="sbhd"><div><b>${esc(b.proposer||'—')}</b> <span class="muted">vs</span> <b>${esc(b.takers||'—')}</b><div class="sbkind">${esc(b.kind||'')}</div></div>
+    return `<div class="sec sbbet${done&&!/^push$/i.test(b.winners)?' settled':''}"><div class="sbhd"><div><b>${esc(b.proposer||'—')}</b> <span class="muted">vs</span> <b>${esc(b.takers||'—')}</b><div class="sbkind">${esc(b.kind||'')}</div></div>
       <div style="text-align:right">${b.amount!==''?`<span class="sbamt">${sbAmt(b.amount)}</span>`:''}${mine!=null&&mine!==0?`<div class="sbmine ${mine>0?'up':'dn'}">${esc(SBWHO)} ${sbMoney(mine)}</div>`:''}</div></div>
       ${b.notes?`<div class="sbnote">${esc(b.notes)}</div>`:''}${b.note?`<div class="sbinfo">${esc(b.note)}</div>`:''}
       ${(b.rows||[]).map(x=>sbRow(b,x)).join('')}

@@ -724,3 +724,11 @@ tr.grow td{background:color-mix(in srgb,#7c3aed 7%,transparent)}
 .sbnets{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .sbnets button{display:flex;justify-content:space-between;border:1px solid var(--line);background:var(--chip);color:inherit;border-radius:10px;padding:6px 10px;font-size:13.5px;cursor:pointer}
 .sbmine{white-space:nowrap}
+
+/* settled side bet: winner's box in shimmering gold, like the week-won banner */
+.sbbet.settled .sbs.lead{border:0;color:#3a2a00;font-weight:700;
+  background:linear-gradient(110deg,#a77b16 0%,#f6d77a 25%,#fff4c2 35%,#d4a72c 50%,#8a6510 65%,#f6d77a 80%,#a77b16 100%);background-size:250% 100%;
+  animation:gmpshimmer 3s linear infinite;box-shadow:0 1px 6px rgba(167,123,22,.45)}
+.sbbet.settled .sbs.lead .sbmem{color:#3a2a00;opacity:.85}
+.sbbet.settled .sbs.lead b::before{content:"🏆 "}
+@media (prefers-reduced-motion:reduce){.sbbet.settled .sbs.lead{animation:none;background-position:30% 0}}
