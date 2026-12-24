@@ -11,6 +11,8 @@ let W=0,H=0,DPR=1;
 function size(){ DPR=Math.min(2,devicePixelRatio||1); W=innerWidth; H=innerHeight; cv.width=W*DPR; cv.height=H*DPR; }
 addEventListener('resize',size); size();
 const SL=new Image(); SL.src='dev/holiday/sleigh.png';
+// title lettering for the sky greeting (Happy Thanksgiving! / Merry Christmas!)
+try{ const l=document.createElement('link'); l.rel='stylesheet'; l.href='https://fonts.googleapis.com/css2?family=Lobster&family=Mountains+of+Christmas:wght@700&display=swap'; document.head.appendChild(l); }catch(e){}
 const TAU=Math.PI*2, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2, easeIn=t=>t*t*t;
 function rnd(seed){ let s=seed; return ()=>{ s=(s*16807)%2147483647; return (s-1)/2147483646; }; }
 const LOOP=6, FIN=2.6, HOLD=1.25;
@@ -32,6 +34,15 @@ function logoEnd(u){   // ball in the lens, then hold
   const len=W*.92; ball(W/2,H*.5,len*(1+(1-ease(clamp(u*3,0,1)))*.3),0,true);
   if(u<.25){ ctx.fillStyle=`rgba(255,255,255,${(1-u/.25)*.8})`; ctx.fillRect(0,0,W,H); } }
 
+/* ---------- greeting in the sky ---------- */
+function skyTitle(txt,font,fill,shadow,t,y){
+  const fade=t<LOOP?1:t<LOOP+.5?1-(t-LOOP)/.5:0; if(fade<=0) return; const rise=Math.min(1,t/.8);
+  ctx.save(); ctx.globalAlpha=fade*rise; ctx.textAlign='center'; ctx.textBaseline='middle';
+  let f=Math.min(W*.15,64); ctx.font=`${font} ${f}px ${FONTS}`; while(ctx.measureText(txt).width>W*.9&&f>18){ f-=2; ctx.font=`${font} ${f}px ${FONTS}`; }
+  const yy=y-(1-rise)*20+Math.sin(t*1.6)*3;
+  ctx.shadowColor=shadow; ctx.shadowBlur=18; ctx.lineWidth=Math.max(3,f*.09); ctx.strokeStyle='rgba(40,16,6,.75)'; ctx.strokeText(txt,W/2,yy);
+  ctx.fillStyle=fill; ctx.fillText(txt,W/2,yy); ctx.restore(); }
+let FONTS='"Lobster","Georgia",serif';
 /* =================== THANKSGIVING =================== */
 const LEAVES=(()=>{ const r=rnd(7); return [...Array(26)].map(()=>({x:r(),y:r(),s:8+r()*10,sp:.05+r()*.08,ph:r()*TAU,c:['#E8861A','#C8471B','#F2B33D','#9C3D14','#D9661F'][r()*5|0]})); })();
 const TREES=(()=>{ const r=rnd(3); return [...Array(14)].map((_,i)=>({x:i/13+r()*.04,r:.06+r()*.05,c:['#B5551A','#C8471B','#8E3B14','#D9661F','#7A4A1A'][r()*5|0]})); })();
@@ -47,9 +58,14 @@ function fieldScene(t){
   ctx.fillStyle='#5A2A12'; ctx.fillRect(0,hor-4,W,6);
   const fg=ctx.createLinearGradient(0,hor,0,H); fg.addColorStop(0,'#3F6B2A'); fg.addColorStop(1,'#2C5320'); ctx.fillStyle=fg; ctx.fillRect(0,hor,W,H-hor);
   ctx.fillStyle='rgba(255,255,255,.06)'; for(let i=0;i<8;i++){ const y0=hor+(H-hor)*Math.pow(i/8,1.6), y1=hor+(H-hor)*Math.pow((i+.5)/8,1.6); ctx.fillRect(0,y0,W,y1-y0); }
-  ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=2;
-  for(let i=-6;i<=6;i++){ ctx.beginPath(); ctx.moveTo(W/2+i*W*.06,hor); ctx.lineTo(W/2+i*W*.42,H); ctx.stroke(); }
-  for(let i=1;i<8;i++){ const y=hor+(H-hor)*Math.pow(i/8,1.6); ctx.globalAlpha=.35; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); } ctx.globalAlpha=1;
+  // yard lines run across the screen; the camera looks down the field
+  const yl=i=>hor+(H-hor)*Math.pow(i/10,1.7), sx=(y,k)=>W/2+k*lerp(W*.2,W*.62,(y-hor)/(H-hor));
+  ctx.strokeStyle='rgba(255,255,255,.9)';
+  for(let i=1;i<=10;i++){ const y=yl(i), d=(y-hor)/(H-hor); ctx.lineWidth=1+d*3.5; ctx.beginPath(); ctx.moveTo(sx(y,-1),y); ctx.lineTo(sx(y,1),y); ctx.stroke();
+    ctx.lineWidth=1+d*2; for(const k of [-.3,.3]){ const y2=lerp(y,yl(i+1),.5); ctx.beginPath(); ctx.moveTo(W/2+k*(sx(y2,1)-W/2)-4-d*6,y2); ctx.lineTo(W/2+k*(sx(y2,1)-W/2)+4+d*6,y2); ctx.stroke(); }
+    if(i%2===0&&i<10){ ctx.fillStyle='rgba(255,255,255,.85)'; ctx.font=`800 ${8+d*20}px Inter,sans-serif`; ctx.textAlign='center'; ctx.textBaseline='bottom';
+      const n=String([10,20,30,40,50,40,30,20,10][(i/2|0)%9]); ctx.fillText(n,W/2+(sx(y,-1)-W/2)*.78,y-2); ctx.fillText(n,W/2+(sx(y,1)-W/2)*.78,y-2); } }
+  ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(sx(hor,-1),hor); ctx.lineTo(sx(H,-1),H); ctx.moveTo(sx(hor,1),hor); ctx.lineTo(sx(H,1),H); ctx.stroke();
   return hor; }
 function fallingLeaves(t,front){ LEAVES.forEach((l,i)=>{ if((i%3===0)!==front) return; const y=((l.y+t*l.sp)%1.1)-.05, x=l.x*W+Math.sin(t*1.3+l.ph)*24;
   leaf(x,y*H,l.s*(front?1.3:1),t*1.6+l.ph,l.c); }); }
@@ -109,8 +125,9 @@ function turkeyFront(x,y,s,p,ballOut){
   ctx.restore(); }
 function thanksgiving(t){
   const hor=fieldScene(t); fallingLeaves(t,false);
+  { const g=ctx.createLinearGradient(0,H*.08,0,H*.2); g.addColorStop(0,'#FFE7A8'); g.addColorStop(1,'#F2A24A'); FONTS='"Lobster","Georgia",serif'; skyTitle('Happy Thanksgiving!','400',g,'rgba(255,170,60,.8)',t,H*.13); }
   if(t<LOOP){   // laps around the field
-    const w=t*1.25, px=W/2+Math.cos(w)*W*.32, depth=(Math.sin(w)+1)/2, py=lerp(hor+(H-hor)*.38,hor+(H-hor)*.8,depth);
+    const w=t*1.25, px=W/2+Math.cos(w)*W*.3, depth=(Math.sin(w)+1)/2, py=lerp(hor+(H-hor)*.38,hor+(H-hor)*.8,depth);
     const dir=-Math.sin(w)>=0?1:-1, s=lerp(.85,1.45,depth)*W/390;
     puff(t,px,py,s,dir); turkeySide(px,py,s,t*14,dir);
   } else if(t<LOOP+FIN){   // turns and charges the camera; the ball leaves his wings and fills the lens
@@ -161,31 +178,31 @@ function snow(t,front){ ctx.fillStyle='#fff'; SNOW.forEach((s,i)=>{ if((i%4===0)
   ctx.globalAlpha=front?.95:.7; ctx.beginPath(); ctx.arc(x,y*H,s.s*(front?1.8:1),0,TAU); ctx.fill(); }); ctx.globalAlpha=1; }
 function sleigh(x,y,w,dir,rot){ if(!SL.complete||!SL.naturalWidth) return; const h=w*SL.naturalHeight/SL.naturalWidth;
   ctx.save(); ctx.translate(x,y); ctx.rotate(rot||0); ctx.scale(dir,1); ctx.drawImage(SL,-w*.18,-h/2,w,h); ctx.restore(); }   // the sleigh sits at the left of the picture
-const STOPS=[1,3,6,0,4,7,2];   // houses Santa visits, in order
 function sparkle(x,y,t0,t){ const k=t-t0; if(k<0||k>.8) return; for(let i=0;i<8;i++){ const a=i/8*TAU; ctx.fillStyle=`rgba(255,240,170,${1-k/.8})`;
   ctx.beginPath(); ctx.arc(x+Math.cos(a)*k*40,y+Math.sin(a)*k*40,2.2,0,TAU); ctx.fill(); } }
 function christmas(t){
   village(t); snow(t,false);
+  { FONTS='"Mountains of Christmas","Georgia",serif'; const g=ctx.createLinearGradient(0,H*.12,0,H*.26); g.addColorStop(0,'#FFFFFF'); g.addColorStop(1,'#FFD7D2'); skyTitle('Merry Christmas!','700',g,'rgba(255,80,80,.7)',t,H*.2); }
   const sw=W*.66;
   if(t<LOOP){
-    const seg=LOOP/STOPS.length, i=Math.floor(t/seg), u=(t%seg)/seg, a=chimneyOf(HOUSES[STOPS[i]]), b=chimneyOf(HOUSES[STOPS[(i+1)%STOPS.length]]);
-    const fly=clamp((u-.3)/.7,0,1), e=ease(fly), x=lerp(a.x,b.x,e), y=lerp(a.y,b.y,e)-Math.sin(e*Math.PI)*H*.14-26;
-    const dir=b.x>=a.x?1:-1, rot=fly>0&&fly<1?Math.cos(e*Math.PI)*-.18*dir:0;
-    if(u<.3){ // over a chimney: a present drops in
-      const k=u/.3; ctx.fillStyle='#D62D20'; ctx.fillRect(a.x-5,lerp(a.y-24,a.y-4,k),10,9); ctx.fillStyle='#F2B33D'; ctx.fillRect(a.x-1.5,lerp(a.y-24,a.y-4,k),3,9); }
-    sparkle(a.x,a.y-8,i*seg+.3*seg*.9,t);
-    for(let k=1;k<10;k++){ ctx.fillStyle=`rgba(255,236,160,${.5*(1-k/10)})`; ctx.beginPath(); ctx.arc(x-dir*(sw*.2+k*9),y+Math.sin(t*8+k)*3,2.5-k*.2,0,TAU); ctx.fill(); }
-    sleigh(x,y,sw*(HOUSES[STOPS[i]].sc>.8?1:.8),dir,rot);
+    // one pass left to right over the rooftops every PASS seconds, gently bobbing
+    const PASS=LOOP/1.5, u=(t%PASS)/PASS, x=lerp(-sw*.9,W+sw*.3,u), y=H*.42+Math.sin(u*TAU*1.5)*H*.02, dir=1;
+    // presents: each chimney gets one as the sleigh passes over it
+    HOUSES.forEach(h=>{ const c=chimneyOf(h), ux=(c.x+sw*.9)/(W+sw*1.2), dt=(u-ux)*PASS;
+      if(dt>0&&dt<1.1){ const k=dt/1.1, py=lerp(y+10,c.y-2,k*k), sc=h.sc>.8?1.2:.9; if(k<.98){ ctx.save(); ctx.translate(c.x,py); ctx.rotate(Math.sin(dt*9)*.3);
+          ctx.fillStyle=['#D62D20','#2F8F4E','#2F6FD6','#F2B33D'][HOUSES.indexOf(h)%4]; ctx.fillRect(-6*sc,-6*sc,12*sc,12*sc); ctx.fillStyle='#fff'; ctx.fillRect(-1.5*sc,-6*sc,3*sc,12*sc); ctx.fillRect(-6*sc,-1.5*sc,12*sc,3*sc); ctx.restore(); }
+        else sparkle(c.x,c.y-6,0,(dt-1.05)); } });
+    for(let k=1;k<12;k++){ ctx.fillStyle=`rgba(255,236,160,${.55*(1-k/12)})`; ctx.beginPath(); ctx.arc(x-dir*(sw*.05+k*10),y+8+Math.sin(t*8+k)*3,2.6-k*.18,0,TAU); ctx.fill(); }
+    sleigh(x,y,sw,dir,Math.sin(u*TAU*1.5)*-.05);
   } else if(t<LOOP+FIN){
     const u=(t-LOOP)/FIN, a=clamp(u/.7,0,1), e=easeIn(a);
-    const x=lerp(W*.3,W*.5,ease(a)), y=lerp(H*.35,-H*.25,e), w=lerp(sw*.7,W*3.2,e);
+    const x=lerp(W*.25,W*.5,ease(a)), y=lerp(H*.42,-H*.3,e), w=lerp(sw,W*3.4,e);
     if(u<.7){ for(let k=1;k<14;k++){ ctx.fillStyle=`rgba(255,236,160,${.6*(1-k/14)})`; ctx.beginPath(); ctx.arc(x-w*.22-k*6*(1+e*4),y+k*2,(3-k*.15)*(1+e*3),0,TAU); ctx.fill(); }
       sleigh(x,y,w,1,-.1-e*.25); }
     // the toss: ball leaves the sleigh at u=.35 and spins at the lens
-    if(u>.35){ const v=(u-.35)/.65, ev=ease(v); ball(lerp(W*.42,W/2,ev),lerp(H*.36,H*.5,ev),lerp(16,W*.92,easeIn(v)*.7+ev*.3),(1-v)*TAU*1.25,v>.35); }
+    if(u>.35){ const v=(u-.35)/.65, ev=ease(v); ball(lerp(W*.4,W/2,ev),lerp(H*.3,H*.5,ev),lerp(16,W*.92,easeIn(v)*.7+ev*.3),(1-v)*TAU*1.25,v>.35); }
   } else logoEnd((t-LOOP-FIN)/HOLD);
   snow(t,true); }
-
 
 /* ---------- player: loop until ready, then the finale, the logo, and the reveal ---------- */
 const draw=KIND==='xmas'?christmas:thanksgiving;

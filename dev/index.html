@@ -64,7 +64,7 @@
     var k = active();
     if (k) window.GMP_HOLI_INTRO = k;
     var sc = document.createElement('script');
-    sc.src = k ? 'dev/holiday-intro.js?v=20261224' : 'Intro.js?v=20261205';
+    sc.src = k ? 'dev/holiday-intro.js?v=20261224b' : 'Intro.js?v=20261205';
     sc.onerror = gmpNoIntro; document.body.appendChild(sc);
     window.addEventListener('message', function (e) {
       if (e.data && e.data.pickemHoliPref) { try { localStorage.setItem('gmpHoliFD', JSON.stringify(e.data.pickemHoliPref)); } catch (x) {} }
