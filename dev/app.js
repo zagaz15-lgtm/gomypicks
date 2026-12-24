@@ -1839,7 +1839,9 @@ function holiScene(k,dark){
 
 /* ---- turn the theme on/off ---- */
 let HOLINOW=null, HOLIDRAWN='';
+function sendHoliPref(){ try{ if(window.top!==window) window.top.postMessage({pickemHoliPref:{on:HOLIPREF.on,thx:HOLIPREF.thx,xmas:HOLIPREF.xmas,prev:HOLIPREV}},'*'); }catch(e){} }
 function applyHoliday(){
+  sendHoliPref();
   const k=activeHoliday(), root=document.documentElement, dark=holiDark(k), sig=k?k+(dark?'N':'D'):'';
   HOLINOW=k;
   HOLIKEYS.forEach(x=>root.classList.toggle('holi-'+x,x===k));
