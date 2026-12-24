@@ -41,7 +41,34 @@
   function gmpNoIntro() { ['intro', 'introSkip'].forEach(function (id) { var e = document.getElementById(id); if (e) e.remove(); }); }
   setTimeout(function () { var c = document.getElementById('intro'); if (c && c.width === 300 && c.height === 150) gmpNoIntro(); }, 4000);
 </script>
-<script src="Intro.js?v=20261205" onerror="gmpNoIntro()"></script>
+<script>
+  // Holiday weeks get their own opening (Thanksgiving turkey, Christmas Santa); the rest of the year, the regular one.
+  // The app sends its holiday-theme settings here (pickemHoliPref) so the opening follows the same choices next time.
+  (function () {
+    var pref = { on: true, thx: 'week', xmas: 'ext', prev: '' };
+    try { var s = JSON.parse(localStorage.getItem('gmpHoliFD') || 'null'); if (s) for (var k in s) pref[k] = s[k]; } catch (x) {}
+    function thx(y) { var d = new Date(y, 10, 1); return new Date(y, 10, 1 + (4 - d.getDay() + 7) % 7 + 21); }
+    function inRange(a, b) { var n = new Date(); return n >= a && n <= b; }
+    function active() {
+      if (pref.prev) return pref.prev === 'thx' || pref.prev === 'xmas' ? pref.prev : null;
+      if (!pref.on) return null;
+      var y = new Date().getFullYear(), t = thx(y).getDate();
+      if (pref.thx === 'week' && inRange(new Date(y, 10, t - 3), new Date(y, 10, t + 3, 23, 59, 59))) return 'thx';
+      if (pref.thx === 'ext' && inRange(new Date(y, 10, 1), new Date(y, 10, t + 3, 23, 59, 59))) return 'thx';
+      if (pref.xmas === 'week' && inRange(new Date(y, 11, 20), new Date(y, 11, 27, 23, 59, 59))) return 'xmas';
+      if (pref.xmas === 'ext' && inRange(new Date(y, 11, 1), new Date(y, 11, 27, 23, 59, 59))) return 'xmas';
+      return null;
+    }
+    var k = active();
+    if (k) window.GMP_HOLI_INTRO = k;
+    var sc = document.createElement('script');
+    sc.src = k ? 'holiday-intro.js?v=20261224c' : 'Intro.js?v=20261205';
+    sc.onerror = gmpNoIntro; document.body.appendChild(sc);
+    window.addEventListener('message', function (e) {
+      if (e.data && e.data.pickemHoliPref) { try { localStorage.setItem('gmpHoliFD', JSON.stringify(e.data.pickemHoliPref)); } catch (x) {} }
+    });
+  })();
+</script>
 <script>
   // The app link lives in config.js, so this file can be replaced anytime without re-pasting it.
   const APP_URL = (window.GMP_APP_URL || '').trim();

@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
 /* Go My Picks! styles */
   :root{--bg:#f5f6f8;--card:#fff;--ink:#1c2230;--muted:#6b7280;--line:#e3e6eb;--navy:#1F3864;--head:#05070d;--turfA:#2f7a33;--turfB:#2a6e2e;
         --green:#d4f1dc;--greenInk:#14532d;--purple:#e9ddff;--purpleInk:#4c1d95;--blue:#dbeafe;--blueInk:#1e3a8a;--yellow:#fff3c4;--gold:#ffe8a3;--red:#c00000;--chip:#eef1f5;color-scheme:light}
@@ -752,3 +753,268 @@ tr.grow td{background:color-mix(in srgb,#7c3aed 7%,transparent)}
 .wkhead .ordrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px;flex-wrap:nowrap}
 .wkhead .ordrow>*{flex:0 0 auto;margin:0!important}
 .wkhead .ordrow .grpsel select{width:auto}
+
+
+/* =====================================================================================
+   MODERN REDESIGN (dev only) — night/day palette, Inter + Space Grotesk, rounded cards,
+   flat header, floating tab bar at the bottom. Everything above is the current app;
+   these rules restyle it. Promote by copying dev/app.css over app.css when it's ready.
+   ===================================================================================== */
+:root{--bg:#F4F6FA;--card:#FFFFFF;--ink:#0F172A;--muted:#5B6577;--line:#E3E8F0;--chip:#EEF1F6;--navy:#C2410C;--head:#F4F6FA;
+      --accent:#FB6A2B;--accentInk:#C2410C;--hdrInk:#0F172A;--hdrBtn:#FFFFFF;--hdrLine:#E3E8F0;--turfA:#F4F6FA;--turfB:#F4F6FA;
+      --green:#E3F4E8;--greenInk:#15803D;--blue:#E1ECFE;--blueInk:#1D4ED8;--purple:#EEE6FF;--purpleInk:#5B21B6;--gold:#FDF0C4;--red:#B42318;
+      --nav:rgba(255,255,255,.94)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0A0F1A;--card:#121A2A;--ink:#F2F4F8;--muted:#8B95A8;--line:#1E2738;--chip:#1B2436;
+      --navy:#FB6A2B;--head:#0A0F1A;--accentInk:#FB6A2B;--hdrInk:#F2F4F8;--hdrBtn:#111827;--hdrLine:#1E2738;--turfA:#0A0F1A;--turfB:#0A0F1A;
+      --green:rgba(74,222,128,.14);--greenInk:#4ADE80;--blue:rgba(96,165,250,.16);--blueInk:#93C5FD;--purple:rgba(167,139,250,.18);--purpleInk:#C4B5FD;--gold:#3A2F10;--red:#F87171;
+      --nav:rgba(18,26,42,.94)}}
+:root[data-theme="dark"]{--bg:#0A0F1A;--card:#121A2A;--ink:#F2F4F8;--muted:#8B95A8;--line:#1E2738;--chip:#1B2436;
+      --navy:#FB6A2B;--head:#0A0F1A;--accentInk:#FB6A2B;--hdrInk:#F2F4F8;--hdrBtn:#111827;--hdrLine:#1E2738;--turfA:#0A0F1A;--turfB:#0A0F1A;
+      --green:rgba(74,222,128,.14);--greenInk:#4ADE80;--blue:rgba(96,165,250,.16);--blueInk:#93C5FD;--purple:rgba(167,139,250,.18);--purpleInk:#C4B5FD;--gold:#3A2F10;--red:#F87171;
+      --nav:rgba(18,26,42,.94)}
+
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif!important;letter-spacing:-.005em}
+h2,h3,.weeknav .t b,.wkwn,.pod .nm,.pod .pts,.sbtot,.sbnet,.cmpwk b{font-family:"Space Grotesk",Inter,sans-serif!important;letter-spacing:-.01em}
+
+/* flat header: no turf, no stars */
+header,.mhead,:root header,:root[data-theme] header{background:var(--head)!important;background-image:none!important;color:var(--hdrInk)!important}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) header{background:var(--head)!important}}
+.mhead{border-bottom:1px solid var(--line)}
+.mhead button{color:var(--accentInk)!important}
+.hsky{display:none!important}
+header h1 span{text-shadow:none!important}
+.hlogo{filter:none!important}
+.signbtn,.hrefresh,.menubtn{height:44px!important;border-radius:14px!important;background:var(--hdrBtn)!important;border:1px solid var(--hdrLine)!important;color:var(--hdrInk)!important}
+.hrefresh{width:44px!important}.menubtn{width:44px!important}
+.menubtn span{background:var(--hdrInk)!important}
+.signbtn.in{background:var(--chip)!important}
+header .hbar{margin-bottom:6px!important}
+
+/* floating tab bar at the bottom */
+header .tabs{position:fixed!important;left:12px;right:12px;bottom:calc(10px + var(--bpad,env(safe-area-inset-bottom,0px)));z-index:15;
+  height:62px;padding:6px!important;gap:2px;border-radius:22px!important;background:var(--nav)!important;border:1px solid var(--line);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:720px;margin:0 auto}
+header .tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--muted)!important;
+  font-size:10.5px!important;font-weight:600!important;border-radius:16px!important;background:none!important;box-shadow:none!important;padding:0!important}
+header .tabs button::before{content:"";width:22px;height:22px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+header .tabs button.on{color:var(--accentInk)!important;font-weight:800!important}
+#tHome{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'/%3E%3C/svg%3E")}
+#tPick{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 11l3 3 8-8'/%3E%3Cpath d='M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9'/%3E%3C/svg%3E")}
+#tWeek{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='17' rx='2'/%3E%3Cpath d='M3 9h18M8 2v4M16 2v4'/%3E%3C/svg%3E")}
+#tStand{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 20V10M12 20V4M18 20v-7'/%3E%3C/svg%3E")}
+#tPush{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10H7z'/%3E%3Cpath d='M4 12h3M17 12h3'/%3E%3C/svg%3E")}
+#tHtc{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v18M5 8l7-5 7 5'/%3E%3Ccircle cx='12' cy='15' r='3'/%3E%3C/svg%3E")}
+#scroller{padding-bottom:calc(86px + var(--bpad,env(safe-area-inset-bottom,0px)))!important}
+html.shell #scroller.fill main{padding-bottom:calc(84px + var(--bpad,0px))}
+
+/* cards and controls */
+.card,.sec,.mini,.weeknav,.pod,.wkbox,.sbs,.pkcol,.cmprow{border-radius:20px!important}
+.card,.sec,.weeknav,.pod{border-color:var(--line)!important}
+.mini{border-radius:18px!important;padding:10px 12px!important}
+.seg{border-radius:14px!important;padding:4px!important;border:1px solid var(--line)}
+.seg button{border-radius:10px!important}
+.seg button.on{background:var(--ink)!important;color:var(--bg)!important;box-shadow:none!important}
+.weeknav button{width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill{border-radius:999px}
+.menu{border-radius:20px!important;box-shadow:0 18px 40px rgba(0,0,0,.28)!important}
+.mitem{border-radius:12px!important}
+.sheetm{border-radius:24px 24px 0 0!important}.mhead{border-radius:24px 24px 0 0!important}
+.grpsel.on,.cmpppl button.on{background:var(--accent)!important;border-color:var(--accent)!important}
+.grpsel.on select,.grpsel.on::after,.cmpppl button.on{color:#0A0F1A!important}
+.wkwin::after{background:var(--card)!important}
+/* DEV badge so you always know which version is open */
+html.gmpdev header .brand::after{content:"DEV";margin-left:6px;padding:2px 6px;border-radius:6px;background:var(--accent);color:#0A0F1A;font:800 10px Inter,sans-serif;letter-spacing:.06em}
+
+/* ---- redesign layouts (dev) ---- */
+.hide-tab,#tPush,#tHtc{display:none!important}
+#tMore{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 7h16M4 12h16M4 17h16'/%3E%3C/svg%3E")}
+.grpsel.on select,.grpsel.on::after,.cmpppl button.on{color:var(--onAccent,#0A0F1A)!important}
+html.gmpdev header .brand::after{color:var(--onAccent,#0A0F1A)!important}
+
+/* Home hero */
+.hero{display:flex;flex-direction:column;gap:12px;margin:2px 0 14px}
+.hhi{font-size:13px;color:var(--muted);font-weight:500}
+.hh1{margin:-6px 0 0;font-size:28px;line-height:1.12;font-weight:700}
+.hcard{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.hrow{display:flex;justify-content:space-between;align-items:center}
+.hlbl{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.hprog{font-size:12px;font-weight:700;color:var(--accentInk)}
+.hcd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.hcd div{background:var(--bg);border-radius:14px;padding:10px 0;text-align:center}
+.hcd b{display:block;font:700 28px "Space Grotesk",Inter,sans-serif;font-variant-numeric:tabular-nums}
+.hcd span{font-size:11px;color:var(--muted)}
+.hcta{height:50px;border:0;border-radius:14px;background:var(--accent);color:var(--onAccent,#0A0F1A);font:800 16px Inter,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+.hcta svg{width:18px;height:18px}
+.hstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.hstats div{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:11px 13px;display:flex;flex-direction:column}
+.hstats span{font-size:11px;font-weight:600;color:var(--muted)}.hstats b{font:700 23px "Space Grotesk",Inter,sans-serif;margin-top:2px}.hstats i{font-style:normal;font-size:11px;color:var(--muted)}
+.hlead{display:flex;align-items:center;gap:12px;border-radius:18px;padding:10px 14px;border:1.5px solid transparent;
+  background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(110deg,#A77B16,#F6D77A,#FFF4C2,#D4A72C) border-box}
+.hlead .hcup img{width:44px;height:36px;object-fit:contain;display:block}
+.hlead div{flex:1;display:flex;flex-direction:column}.hlead span{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#B8860B}
+.hlead b{font-size:16px}.hlead em{font-style:normal;font-weight:800;color:var(--greenInk)}
+
+/* Standings: winner + loser cards */
+.podium{grid-template-columns:1fr 1fr!important}
+.pod{display:flex;flex-direction:column;align-items:center;gap:2px}
+.pod.win{border:1.5px solid transparent!important;background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(110deg,#A77B16,#F6D77A,#FFF4C2,#D4A72C) border-box!important}
+.pod .lbl{font-size:11px!important;font-weight:800!important;letter-spacing:.08em;text-transform:uppercase}
+.pod.win .lbl,.pod.win .pts{color:#B8860B}
+.pod.last .lbl{color:var(--red)}
+.pod .pts{font-size:24px!important;font-weight:700}.pod .pts small{font:600 12px Inter,sans-serif}
+.psub{font-size:11px;color:var(--muted);font-weight:600}
+.pod.win .psub{color:#B8860B}
+
+/* More screen */
+#moremodal{z-index:30}
+#moremodal .mbody{padding:12px 14px 30px}
+.macct{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px 14px}
+.mav{width:44px;height:44px;flex:none;border-radius:14px;background:var(--accent);color:var(--onAccent,#0A0F1A);font:800 18px Inter,sans-serif;display:flex;align-items:center;justify-content:center}
+.macct div{flex:1;min-width:0;display:flex;flex-direction:column}.macct b{font-size:16px}.macct i{font-style:normal;font-size:12px;color:var(--muted)}
+.macct button{height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 12px Inter,sans-serif;cursor:pointer}
+.mlab{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:16px 4px 6px}
+.mlist{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.mrow{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.mrow:last-child{border-bottom:0}
+.mic{width:34px;height:34px;flex:none;border-radius:11px;background:var(--chip);display:flex;align-items:center;justify-content:center}
+.mic svg,.mchev{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mchev{width:16px;height:16px;color:var(--muted)}
+.mtx{flex:1;min-width:0;display:flex;flex-direction:column}.mtx b{font-size:15px;font-weight:600}.mtx i{font-style:normal;font-size:12px;color:var(--muted)}
+.mbadge{padding:3px 8px;border-radius:99px;background:var(--accent);color:var(--onAccent,#0A0F1A);font-size:11px;font-weight:800}
+.mteam{width:26px;height:26px;object-fit:contain}
+.mseg2{margin:0}
+.mrefresh{width:100%;margin-top:10px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer}
+.msoon{display:flex;flex-wrap:wrap;gap:6px}.msoon span{padding:4px 10px;border-radius:99px;border:1px dashed var(--line);color:var(--muted);font-size:12px;font-weight:600}
+.mback{border:0;background:none;color:var(--accentInk);font:700 14px Inter,sans-serif;padding:4px;cursor:pointer}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tpick{display:flex;align-items:center;gap:6px;padding:10px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.tpick img{width:26px;height:26px;object-fit:contain}.tpick b{font-size:13px;margin-left:2px;flex:1;min-width:0}
+.tpick.on{box-shadow:0 0 0 2px var(--accent) inset;border-color:var(--accent)}
+.tsw{width:14px;height:14px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+/* full-height screens (Standings, Week Sheet, Scores): run the table down to the tab bar, not a double gap above it */
+html.shell #scroller.fill{padding-bottom:0!important}
+html.shell #scroller.fill main{padding-bottom:calc(80px + var(--bpad,0px))!important}
+
+/* ---- team look (dev): B everywhere (team wash + stripe + filled tab), C on Home (team header band) ---- */
+html.teamed header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--stripeA) 0 62%,var(--stripeB) 62% 100%)}
+html.teamed header .tabs button.on{background:var(--accent)!important;color:var(--onAccent,#0A0F1A)!important;border-radius:16px!important}
+html.teamed h2,html.teamed h3,html.teamed .weeknav .t b{color:var(--thead,inherit)}
+html.teamed .card,html.teamed .sec,html.teamed .mini,html.teamed .hstats div,html.teamed .hcard{box-shadow:0 4px 14px rgba(15,23,42,.05)}
+/* C: Home — header and hero sit on the team's deep color */
+html.teamed.teamhome header{background:var(--band)!important;color:#fff!important}
+html.teamed.teamhome header::after{display:none}
+html.teamed.teamhome header .signbtn,html.teamed.teamhome header .hrefresh,html.teamed.teamhome header .menubtn{background:rgba(255,255,255,.14)!important;border-color:rgba(255,255,255,.22)!important;color:#fff!important}
+html.teamed.teamhome header .menubtn span{background:#fff!important}
+html.teamed .hband{background:var(--band);color:#fff;margin:-12px -12px 0;padding:6px 16px 20px;border-radius:0 0 28px 28px;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:12px}
+html.teamed .hband::before{content:"";position:absolute;right:-70px;top:-70px;width:230px;height:230px;border-radius:50%;background:var(--accent);opacity:.2;pointer-events:none}
+html.teamed .hband>*{position:relative}
+html.teamed .hband .hhi{color:rgba(255,255,255,.78)}
+html.teamed .hband .hh1{color:#fff}
+html.teamed .hband .hcard{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.2);box-shadow:none}
+html.teamed .hband .hlbl{color:rgba(255,255,255,.8)}html.teamed .hband .hprog{color:#fff}
+html.teamed .hband .hcd div{background:rgba(255,255,255,.14)}html.teamed .hband .hcd b{color:#fff}html.teamed .hband .hcd span{color:rgba(255,255,255,.72)}
+.hband{display:flex;flex-direction:column;gap:12px}
+
+/* =====================================================================================
+   HOLIDAY THEMES (dev): scene behind every screen, glass cards, Christmas lights
+   ===================================================================================== */
+@keyframes hfall{from{transform:translate3d(0,-60px,0) rotate(0deg)}to{transform:translate3d(var(--dx,40px),110vh,0) rotate(var(--rot,540deg))}}
+@keyframes hsway{0%,100%{margin-left:0}50%{margin-left:26px}}
+@keyframes hsnowf{from{transform:translate3d(0,-20px,0)}to{transform:translate3d(var(--dx,20px),110vh,0)}}
+@keyframes hrise{0%{transform:translateY(var(--h,40vh));opacity:0}10%{opacity:1}55%{transform:translateY(0);opacity:1}62%,100%{transform:translateY(0);opacity:0}}
+@keyframes hburst{0%,55%{transform:scale(.05);opacity:0}60%{opacity:1}85%{transform:scale(1);opacity:.9}100%{transform:scale(1.15);opacity:0}}
+@keyframes htwinkle{0%,100%{opacity:.25}50%{opacity:.9}}
+@keyframes hglowb{0%,100%{opacity:1;filter:brightness(1.15)}50%{opacity:.55;filter:brightness(.8)}}
+@media (prefers-reduced-motion: reduce){#holifx *,.hlights *,.hbandsnow *{animation:none!important}}
+
+/* dark palette for the night scenes (Thanksgiving and New Year's are always night; Christmas follows Day/Night) */
+:root.holi-dark{--bg:rgba(10,15,26,.55);--card:rgba(14,20,34,.80);--ink:#F2F4F8;--muted:#A9B3C6;--line:rgba(255,255,255,.12);--chip:rgba(255,255,255,.10);
+  --head:transparent;--hdrInk:#F2F4F8;--hdrBtn:rgba(255,255,255,.10);--hdrLine:rgba(255,255,255,.18);
+  --green:rgba(74,222,128,.18);--greenInk:#4ADE80;--blue:rgba(96,165,250,.22);--blueInk:#93C5FD;--purple:rgba(167,139,250,.22);--purpleInk:#C4B5FD;--gold:#3A2F10;--red:#F87171;
+  --nav:rgba(14,20,34,.90);color-scheme:dark}
+:root.holi-day{--bg:rgba(255,255,255,.55);--card:rgba(255,255,255,.88);--line:rgba(15,23,42,.10);--chip:rgba(255,255,255,.7);--head:transparent;--hdrBtn:rgba(255,255,255,.85);--nav:rgba(255,255,255,.92)}
+:root.holi-thx{--holiTint:rgba(40,18,8,.74)}:root.holi-thx.holi-dark{--card:rgba(40,18,8,.74);--nav:rgba(40,18,8,.9)}
+:root.holi-nye.holi-dark{--card:rgba(8,10,30,.78);--nav:rgba(8,10,30,.9)}
+html.holi,html.holi body{background:var(--holisky)!important;background-attachment:fixed!important}
+html.holi header{background:transparent!important}
+html.holi #scroller,html.holi main{background:transparent!important}
+html.holi #scroller{position:relative;z-index:1}
+html.holi .card,html.holi .sec,html.holi .mini,html.holi .weeknav,html.holi .pod,html.holi .hstats div,html.holi .hcard,html.holi .hlead,html.holi .mlist,html.holi .macct,
+html.holi .seg,html.holi .gridwrap,html.holi .scorestbl,html.holi .sbs,html.holi .pkcol,html.holi .cmprow{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+html.holi-dark h2,html.holi-dark h3,html.holi-dark .hhi,html.holi-dark .mlab,html.holi-dark .foot{text-shadow:0 1px 4px rgba(0,0,0,.55)}
+html.holi header .tabs button.on{background:var(--accent)!important;color:var(--onAccent)!important;border-radius:16px!important}
+html.holi .hlead{background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(110deg,#A77B16,#F6D77A,#FFF4C2,#D4A72C) border-box}
+html.holi .modal .sheetm{background:var(--bg)}
+html.holi-dark .modal .sheetm{background:rgba(10,15,26,.96)}html.holi-day .modal .sheetm{background:rgba(244,246,250,.97)}
+
+/* the scene */
+#holifx{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+#holifx i{position:absolute;display:block;font-style:normal}
+.hstar{width:2px;height:2px;border-radius:50%;background:#fff;animation:htwinkle 3s ease-in-out infinite}
+.hsnow{top:-10px;border-radius:50%;background:#fff;box-shadow:0 0 2px rgba(0,0,0,.12);animation:hsnowf 12s linear infinite;will-change:transform}
+.hleafw{top:0;animation:hsway 4s ease-in-out infinite}
+.hleaf{display:block;opacity:.85;animation:hfall 12s linear infinite;will-change:transform}
+.hglow{left:-40px;right:-40px;bottom:-40px;height:160px;background:radial-gradient(ellipse at 30% 100%,#6B2E10 0%,transparent 60%),radial-gradient(ellipse at 80% 100%,#8A3A12 0%,transparent 55%)}
+.hforest{left:0;right:0;bottom:0;height:100%;background-repeat:no-repeat;background-position:center bottom;background-size:max(100%,390px) auto}
+.hcity{left:0;right:0;bottom:0;height:300px;background-repeat:repeat-x;background-position:center bottom;background-size:auto 300px}
+.hfw{position:absolute;width:0;height:0}
+#holifx .hfw .hrocket{left:-1.5px;top:0;width:3px;height:34px;box-shadow:0 0 6px rgba(255,255,255,.6);border-radius:2px;background:linear-gradient(180deg,#fff,rgba(255,255,255,0));animation:hrise 4s ease-out infinite}
+.hburst{position:absolute;animation:hburst 4s ease-out infinite}
+
+/* Christmas lights */
+.hlights{position:absolute;left:0;right:0;height:30px;overflow:hidden;pointer-events:none;z-index:3}
+.hlights svg{position:absolute;left:0;top:0}
+.hlights .hbulb{position:absolute;top:9px;width:9px;height:13px;border-radius:50% 50% 45% 45%;box-shadow:0 0 10px currentColor,0 0 3px currentColor;animation:hglowb 2.4s ease-in-out infinite}
+.hlights .hbulb::before{content:"";position:absolute;left:2px;top:-3px;width:5px;height:4px;border-radius:1px;background:#2F3B33}
+.hlights.htop{top:-7px}
+html.holi-xmas header{position:relative}
+html.holi-xmas header .hbar{position:relative;z-index:4}
+html.holi-xmas header .tabs{overflow:visible!important}
+.hlights.hnav{top:-17px;left:10px;right:10px}
+
+/* Home: holiday art; Christmas gets the green banner with lights and falling snow */
+.hart{display:block;margin:0 auto 2px;position:relative}
+.hsleigh{width:min(330px,88%)}
+.hturkey{width:min(230px,62%)}
+.hyear{font:700 48px "Space Grotesk",Inter,sans-serif;letter-spacing:2px;line-height:1.05;text-align:center;background:linear-gradient(110deg,#A77B16,#F6D77A,#FFF4C2,#D4A72C);-webkit-background-clip:text;background-clip:text;color:transparent}
+html.holi .hband{display:flex;flex-direction:column;gap:12px}
+html.holi-dark .hband .hcard{background:rgba(10,14,28,.45);border-color:rgba(255,255,255,.2)}
+html.holi-dark .hband .hcd div{background:rgba(255,255,255,.12)}
+html.holi-dark .hband .hh1{text-shadow:0 2px 8px rgba(0,0,0,.45)}
+html.holi-xmas .hband{background:linear-gradient(160deg,#0B3B2C 0%,#145A41 100%);color:#fff;margin:-12px -12px 0;padding:6px 16px 20px;border-radius:0 0 28px 28px;position:relative;overflow:hidden}
+html.holi-xmas .hband>*{position:relative}
+html.holi-xmas .hband::before{display:none}
+html.holi-xmas .hband .hhi{color:rgba(255,255,255,.8)}html.holi-xmas .hband .hh1{color:#fff;text-shadow:none}
+html.holi-xmas .hband .hcard{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.2);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+html.holi-xmas .hband .hlbl{color:rgba(255,255,255,.82)}html.holi-xmas .hband .hprog{color:#fff}
+html.holi-xmas .hband .hcd div{background:rgba(255,255,255,.14)}html.holi-xmas .hband .hcd b{color:#fff}html.holi-xmas .hband .hcd span{color:rgba(255,255,255,.72)}
+html.holi-xmas.teamhome header{background:#0B3B2C!important;color:#fff!important}
+html.holi-xmas.teamhome header .signbtn,html.holi-xmas.teamhome header .hrefresh,html.holi-xmas.teamhome header .menubtn{background:rgba(255,255,255,.14)!important;border-color:rgba(255,255,255,.22)!important;color:#fff!important}
+html.holi-xmas.teamhome header .menubtn span{background:#fff!important}
+html.holi-xmas.teamhome header h1,html.holi-xmas.teamhome header .brand{color:#fff!important}
+.hbandsnow{position:absolute!important;inset:0;overflow:hidden;pointer-events:none}
+.hbandsnow i{position:absolute;display:block}
+
+/* settings */
+.hset{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px 14px;margin-bottom:10px;display:flex;flex-direction:column;gap:10px}
+.hset.dim{opacity:.55}
+.hset b{font-size:16px}.hset i{display:block;font-style:normal;font-size:12px;color:var(--muted)}
+.hsw{flex-direction:row;align-items:center;justify-content:space-between}
+.hsrow{display:flex;gap:12px;align-items:center}
+.hswatch{width:44px;height:44px;border-radius:12px;flex:none}
+.hseg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+.hseg button{font-size:12.5px;padding:8px 2px}
+.hprev{grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}
+.hswitch{width:52px;height:30px;border-radius:99px;border:0;background:var(--line);position:relative;cursor:pointer;flex:none}
+.hswitch span{position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
+.hswitch.on{background:var(--accent)}.hswitch.on span{left:25px}
+
+/* the More tab replaces the ☰ button: top bar keeps only Refresh */
+html.gmpdev #menuBtn,#menuBtn{display:none!important}
+
+/* New Year's fireworks: flash at the burst, willows droop as they fade */
+@keyframes hflashk{0%,55%{transform:scale(.2);opacity:0}58%{transform:scale(1);opacity:.9}80%,100%{transform:scale(1.4);opacity:0}}
+@keyframes hburstw{0%,55%{transform:scale(.05) translateY(0);opacity:0}60%{opacity:1}85%{transform:scale(1) translateY(10px);opacity:.85}100%{transform:scale(1.1) translateY(34px);opacity:0}}
+#holifx .hfw .hflash{left:-70px;top:-70px;width:140px;height:140px;border-radius:50%;animation:hflashk 4s ease-out infinite}
+.hburst.willow{animation-name:hburstw!important}
+.hyear{font-size:44px!important}

@@ -1,3 +1,4 @@
+if(window.GMP_DEV) document.documentElement.classList.add('gmpdev');   // dev build: shows the DEV badge
 /* Go My Picks! app code — served from GitHub Pages so Google never rewrites it. */
 window.__gmpStarted=true;
 
@@ -376,8 +377,8 @@ function renderStand(){
   const S=D.standings; let pod='';
   if(S.length){ const top=S[0][2], bot=S[S.length-1][2];
     const leaders=S.filter(r=>r[2]===top).map(r=>r[1]), losers=S.filter(r=>r[2]===bot).map(r=>r[1]);
-    pod=`<div class="podium"><div class="pod"><div class="lbl">🏆 ${D.archived?seasonName(D.season)+' Champion':'Current #1'}</div>${cupSVG()}<div class="nm">${esc(leaders.join(' & '))}</div><div class="pts">${top} pts</div></div>
-      <div class="pod last"><div class="lbl">Last place</div>${loserSVG()}<div class="nm">${esc(losers.join(' & '))}</div><div class="pts">${bot} pts</div></div></div>`; }
+    pod=`<div class="podium"><div class="pod win"><div class="lbl">🏆 ${D.archived?seasonName(D.season)+' Champion':'Current #1'}</div>${cupSVG()}<div class="nm">${esc(leaders.join(' & '))}</div><div class="pts">${top} <small>pts</small></div><div class="psub">${podSub(S[0],'win')}</div></div>
+      <div class="pod last"><div class="lbl">Last place</div>${loserSVG()}<div class="nm">${esc(losers.join(' & '))}</div><div class="pts">${bot} <small>pts</small></div><div class="psub">${podSub(S[S.length-1],'lose',top)}</div></div></div>`; }
   return grpBar()+pod+`<div class="card standtbl" style="margin-bottom:0"><table><thead><tr><th>#</th><th class="l">Name</th><th>Pts</th><th>Behind</th><th>Wks Won</th><th>Won/Lost</th><th>Total shots</th><th title="Missed-push shots">🥃</th><th title="Toilet shots (missed picks)">🚽</th><th title="Hind Tit Club entries — one shot each">HTC</th></tr></thead><tbody>`+
     D.standings.map(r=>`<tr class="${r[3]===0?'top':''}"><td>${r[0]}</td><td class="l">${esc(r[1])}</td><td><b>${r[2]}</b></td><td>${r[3]===0?'—':'−'+Math.abs(r[3])}</td><td>${r[4]}</td><td>${money(r[5])}</td><td><b>${(()=>{const t=(Number(r[6])||0)+toiletWeeks(r[1]).length+(Number(r[7])||0);return t?t:'';})()}</b></td><td>${r[6]?r[6]:''}</td><td>${(()=>{const t=toiletWeeks(r[1]).length;return t?t:'';})()}</td><td>${r[7]?r[7]:''}</td></tr>`).join('')+
     `</tbody></table><div class="foot" style="margin:10px 8px 14px">1 point per correct pick, 2 for a correct push · Week winner +$85, others −$5 · Correct push +$85, missed push −$5 (and a shot 🥃) · HTC entry −$5 (and a shot) · Missing any pick in a week = one toilet shot 🚽 · Total shots = 🥃 + 🚽 + HTC</div></div>`;
@@ -1629,3 +1630,309 @@ function renderPastHome(){
       <div><span class="muted">Biggest loser</span><b>${esc(poor[1])}</b><span class="dn">${money(poor[5])}</span></div>
       <div><span class="muted">Last place</span><b>${esc(last[1])}</b><span>${last[2]} pts</span></div></div>
     <div class="pastnav"><button onclick="tab('stand')">Final standings</button><button onclick="tab('week')">Week by week</button><button onclick="tab('push')">Pushes</button><button onclick="tab('htc')">HTC</button></div>`; }
+
+
+/* =====================================================================================
+   MODERN REDESIGN (dev) — Home hero, More screen, team-color accents
+   ===================================================================================== */
+const $money=v=>{ v=Number(v)||0; return (v>0?'+$':v<0?'−$':'$')+Math.abs(v).toLocaleString(); };
+function podSub(r,kind,top){ if(!r) return '';
+  return kind==='win'?`${r[4]} week${Number(r[4])===1?'':'s'} won · ${$money(r[5])}`:`${top-Number(r[2])} back · holding the stein`; }
+
+/* ---- team-color accents: each phone picks a team; the app takes the team color that stands out best ---- */
+function hexRgb(h){ h=String(h||'').replace('#',''); if(h.length===3) h=h.split('').map(c=>c+c).join(''); const n=parseInt(h,16); return isNaN(n)?null:[n>>16&255,n>>8&255,n&255]; }
+function rgbHex(c){ return '#'+c.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join(''); }
+function lum(c){ const f=v=>{ v/=255; return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4); }; return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2]); }
+function contrast(a,b){ const x=lum(a), y=lum(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); }
+function mix(c,t,k){ return c.map((v,i)=>v+(t[i]-v)*k); }
+function chroma(c){ return Math.max(...c)-Math.min(...c); }
+function isDark(){ return THEME==='dark'||(THEME!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches); }
+let MYTEAM=null; try{ MYTEAM=localStorage.getItem('gmpTeam'); }catch(e){}
+function applyAccent(){
+  const r=document.documentElement.style;
+  const TV=['--accent','--accentInk','--navy','--onAccent','--bg','--head','--line','--card','--chip','--band','--bandAlt','--thead','--stripeA','--stripeB'];
+  if(!MYTEAM||!D||!D.colors||!D.colors[MYTEAM]){ TV.forEach(k=>r.removeProperty(k)); document.documentElement.classList.remove('teamed'); return; }
+  const dark=isDark(), bg=dark?[10,15,26]:[244,246,250];
+  const cands=[D.colors[MYTEAM],(D.colors2||{})[MYTEAM]].map(hexRgb).filter(Boolean);
+  // the color that pops: enough chroma and the most contrast with the background (white/black/grey count less)
+  // the team's main color, unless it nearly disappears on this background (navy on night) or is grey/white/black
+  // lead with the team's more vivid color (Broncos orange, Seahawks green, Packers gold); the darker one becomes the header band
+  const vivid=c=>chroma(c)+.5*Math.max(...c);
+  let best=cands.slice().sort((a,b)=>vivid(b)-vivid(a))[0];
+  let fill=best; for(let k=0;k<12&&contrast(fill,bg)<3;k++) fill=mix(fill,dark?[255,255,255]:[0,0,0],.12);   // buttons, bars
+  let ink=fill;  for(let k=0;k<16&&contrast(ink,dark?[18,26,42]:[255,255,255])<4.5;k++) ink=mix(ink,dark?[255,255,255]:[0,0,0],.1);   // text
+  const on=contrast(fill,[255,255,255])>=contrast(fill,[10,15,26])?'#FFFFFF':'#0A0F1A';
+  r.setProperty('--accent',rgbHex(fill)); r.setProperty('--accentInk',rgbHex(ink)); r.setProperty('--navy',rgbHex(ink)); r.setProperty('--onAccent',on);
+  // team look: a light (or dark) wash of the team color everywhere, and the team's deep color as the Home header band
+  const deep=cands.slice().sort((a,b)=>lum(a)-lum(b))[0], bright=best;
+  const W=[255,255,255], K=[10,15,26];
+  let band=deep; if(dark&&contrast(band,K)<1.35) band=mix(bright,[0,0,0],.55);     // navy on night: use a dark shade of the bright color
+  if(contrast(band,W)<4.5) band=mix(band,[0,0,0],.35);                               // white text must read on the band
+  if(dark){ r.setProperty('--bg',rgbHex(mix(K,bright,.06))); r.setProperty('--head',rgbHex(mix(K,bright,.06))); r.setProperty('--card',rgbHex(mix([18,26,42],bright,.07)));
+            r.setProperty('--line',rgbHex(mix([30,39,56],bright,.18))); r.setProperty('--chip',rgbHex(mix([27,36,54],bright,.10))); }
+  else    { r.setProperty('--bg',rgbHex(mix(W,bright,.07))); r.setProperty('--head',rgbHex(mix(W,bright,.07))); r.setProperty('--line',rgbHex(mix(W,bright,.22)));
+            r.setProperty('--chip',rgbHex(mix(W,bright,.12))); let th=deep; for(let k=0;k<10&&contrast(th,mix(W,bright,.07))<7;k++) th=mix(th,[0,0,0],.15); r.setProperty('--thead',rgbHex(th)); }
+  r.setProperty('--band',rgbHex(band)); r.setProperty('--bandAlt',rgbHex(mix(band,bright,.25)));
+  r.setProperty('--stripeA',rgbHex(bright)); r.setProperty('--stripeB',rgbHex(deep));
+  document.documentElement.classList.add('teamed');
+}
+(function(){ const _at=applyTheme; applyTheme=function(){ _at.apply(this,arguments); setTimeout(applyAccent,0); }; })();
+try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>setTimeout(applyAccent,0)); }catch(e){}
+function setTeam(t){ MYTEAM=t||null; try{ t?localStorage.setItem('gmpTeam',t):localStorage.removeItem('gmpTeam'); }catch(e){} savePrefs({team:MYTEAM||''}); applyAccent(); render(); if(document.getElementById('moremodal')&&!document.getElementById('moremodal').classList.contains('hidden')) drawMore(); }
+
+/* ---- Home hero: picks countdown, make-picks button, your season, season leader ---- */
+function homeHero(){
+  if(!D||D.archived) return '';
+  const auto=autoHomeWeek(); if(HOMEW!=null&&HOMEW!==auto) return '';
+  const w=pickWeek(), gs=D.games.filter(g=>g.week===w), sched=HS[w];
+  if(!sched) loadSchedule(w);
+  if(ME&&MYPIN&&SELWK!==w) loadMine(w);
+  const now=Date.now(), kicks=(Array.isArray(sched)?sched:[]).map(e=>new Date(e.date).getTime()).filter(t=>t>now).sort((a,b)=>a-b);
+  const next=kicks[0]||null, picked=ME&&SELWK===w&&MYLOADED?Object.keys(ORIG||{}).filter(k=>ORIG[k]).length:null;
+  const first=((D.bookies||[]).find(b=>b.name===ME)||{}).first||ME;
+  const day=next?new Date(next).toLocaleDateString([], {weekday:'long'}):'';
+  const S=D.standings||[], me=S.find(r=>r[1]===ME), lead=S[0];
+  let h=`<div class="hero"><div class="hband"><div class="hhi">Week ${w}${bookieName(w)?' · Bookie: '+esc(bookieName(w)):''}</div>
+    <h2 class="hh1">${ME?'Hey '+esc(first)+', ':''}${next?'picks lock '+esc(day):'this week’s games are underway'}</h2>`;
+  if(next) h+=`<div class="hcard"><div class="hrow"><span class="hlbl">Next pick locks in</span>${picked!=null?`<span class="hprog">${picked} of ${gs.length} picked</span>`:''}</div>
+      <div class="hcd" data-lock="${next}">${lockTiles(next-now)}</div>
+      <button class="hcta" onclick="tab('pick')">${ME?(picked===gs.length?'Review my picks':'Make my picks'):'Sign in to pick'} <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`;
+  h+='</div>';                                              // end of the band (team header on Home)
+  if(me){ const rank=me[0], sfx=n=>n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th';
+    h+=`<div class="hstats"><div><span>Rank</span><b>${rank}${sfx(rank)}</b><i>of ${S.length}</i></div><div><span>Points</span><b>${me[2]}</b><i>${me[3]?Math.abs(me[3])+' back':'leading'}</i></div><div><span>Won/Lost</span><b>${$money(me[5])}</b><i>${Number(me[5])>0?'up':Number(me[5])<0?'down':'even'}</i></div></div>`; }
+  if(lead) h+=`<div class="hlead"><span class="hcup">${cupSVG()}</span><div><span>Season leader</span><b>${esc(lead[1])} · ${lead[2]} pts</b></div><em>${$money(lead[5])}</em></div>`;
+  return h+'</div>';
+}
+function lockTiles(ms){ ms=Math.max(0,ms); const d=Math.floor(ms/864e5), hh=Math.floor(ms/36e5)%24, mm=Math.floor(ms/6e4)%60, ss=Math.floor(ms/1e3)%60, p=n=>String(n).padStart(2,'0');
+  const t=d>0?[[d,'days'],[hh,'hours'],[mm,'min']]:[[hh,'hours'],[mm,'min'],[ss,'sec']];
+  return t.map(([v,l])=>`<div><b>${p(v)}</b><span>${l}</span></div>`).join(''); }
+setInterval(()=>{ document.querySelectorAll('.hcd[data-lock]').forEach(el=>{ const ms=Number(el.dataset.lock)-Date.now(); if(ms<=0){ if(TAB==='home') render(); } else el.innerHTML=lockTiles(ms); }); },1000);
+(function(){ const _rh=renderHome; renderHome=function(){ return homeHero()+_rh.apply(this,arguments); }; })();
+(function(){ const _r=render; render=function(){ const r=_r.apply(this,arguments);
+  document.documentElement.classList.toggle('teamhome',TAB==='home'&&!!document.querySelector('.hero')); return r; }; })();
+
+/* ---- More screen (replaces the ☰ dropdown) ---- */
+const MI={board:'<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>',
+  push:'<path d="M7 7h10v10H7z"/><path d="M4 12h3M17 12h3"/>',htc:'<path d="M12 3v18M5 8l7-5 7 5"/><circle cx="12" cy="15" r="3"/>',
+  bets:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',cmp:'<path d="M12 3v18M5 7l-3 6h6zM19 7l-3 6h6z"/><path d="M5 7h14"/>',
+  ff:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 4a3 3 0 0 1 0 6M21 20a6 6 0 0 0-4-5.7"/>',
+  past:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',team:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>'};
+function moreRow(k,label,sub,act,right){ return `<button class="mrow" onclick="${act}"><span class="mic"><svg viewBox="0 0 24 24" aria-hidden="true">${MI[k]}</svg></span><span class="mtx"><b>${label}</b><i>${sub}</i></span>${right||''}<svg class="mchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`; }
+function openMore(){
+  let el=document.getElementById('moremodal');
+  if(!el){ el=document.createElement('div'); el.id='moremodal'; el.className='modal hidden';
+    el.innerHTML='<div class="sheetm"><div class="mhead"><button onclick="closeMore()">✕ Close</button><b>More</b><span style="width:60px"></span></div><div class="mbody" id="morebody"></div></div>';
+    el.addEventListener('click',e=>{ if(e.target===el) closeMore(); }); document.body.appendChild(el); }
+  el.classList.remove('hidden'); document.body.style.overflow='hidden'; drawMore(); }
+function closeMore(){ const el=document.getElementById('moremodal'); if(el) el.classList.add('hidden'); document.body.style.overflow=''; }
+function drawMore(){
+  const el=document.getElementById('morebody'); if(!el||!D) return;
+  const b=(D.bookies||[]).find(x=>x.name===ME), full=b?((b.first||ME)+' '+(b.last||'')).trim():ME;
+  const unseen=(D.boardLatest||'')&&(D.boardLatest>boardSeen());
+  const go=(fn)=>`closeMore();${fn}`;
+  let h=`<div class="macct">${ME?`<span class="mav">${esc(String(ME)[0]||'?')}</span><div><b>${esc(full)}</b><i>${isGuest(ME)?'Friends &amp; Family guest':'Member'}${b&&b.week?' · Bookie Week '+b.week:''}</i></div><button onclick="closeMore();signOut()">Sign out</button>`
+      :`<span class="mav">?</span><div><b>Not signed in</b><i>Sign in to make picks and post</i></div><button onclick="closeMore();openSignin()">Sign in</button>`}</div>
+    <div class="mlab">League</div><div class="mlist">`+
+    moreRow('board','Message board','Week threads, sheets and posts',go('openBoard()'),unseen?'<span class="mbadge">New</span>':'')+
+    moreRow('push','Pushes','Correct pushes +$85 · missed −$5',go("tab('push')"))+
+    moreRow('htc','Hind Tit Club','3 points or fewer in a week',go("tab('htc')"))+
+    moreRow('bets','Side Bets','Where everyone stands right now',go('openSideBets()'))+
+    moreRow('cmp','Compare picks','See who you can gain on this week',go('openCompare()'))+
+    (typeof openGuests==='function'&&ME&&!isGuest(ME)?moreRow('ff','Friends &amp; Family','Guests and requests',go('openGuests()')):'')+
+    (D.seasons&&D.seasons.length>1?moreRow('past','Past seasons','Look back at a finished season',go('openSeasons()')):'')+
+    moreRow('team','Team colors',MYTEAM?esc(MYTEAM)+' colors on this phone':'Use your team’s colors in the app','drawTeams()',MYTEAM&&D.logos[MYTEAM]?`<img class="mteam" src="${D.logos[MYTEAM]}" alt="">`:'')+
+    `</div><div class="mlab">Appearance</div><div class="seg mseg2">${[['auto','Auto'],['light','Day'],['dark','Night']].map(([k,l])=>`<button class="${THEME===k?'on':''}" onclick="setTheme('${k}');drawMore()">${l}</button>`).join('')}</div>
+    <button class="mrefresh" onclick="closeMore();quietRefresh(true)">↻ Refresh scores</button>
+    <div class="mlab">Coming soon</div><div class="msoon"><span>League info</span><span>Hall of Champions</span><span>By-Laws</span></div>`;
+  el.innerHTML=h; }
+function drawTeams(){
+  const el=document.getElementById('morebody'); if(!el||!D) return;
+  const teams=Object.keys(D.colors||{}).sort((a,b)=>a.localeCompare(b));
+  el.innerHTML=`<button class="mback" onclick="drawMore()">‹ More</button><h3 style="margin:6px 4px 2px">Team colors</h3>
+    <div class="muted" style="font-size:13px;margin:0 4px 12px">Pick your team and the app takes on its colors on this phone. Everyone can choose their own.</div>
+    <div class="tgrid"><button class="tpick${!MYTEAM?' on':''}" onclick="setTeam(null);drawTeams()"><span class="tsw" style="background:#FB6A2B"></span><b>Go My Picks orange</b></button>`+
+    teams.map(t=>`<button class="tpick${MYTEAM===t?' on':''}" onclick="setTeam('${esc(t).replace(/'/g,"\\'")}');drawTeams()">${D.logos[t]?`<img src="${D.logos[t]}" alt="">`:''}<span class="tsw" style="background:${esc(D.colors[t])}"></span><span class="tsw" style="background:${esc((D.colors2||{})[t]||D.colors[t])}"></span><b>${esc(t)}</b></button>`).join('')+'</div>'; }
+// the ☰ button and a new More tab open the More screen; Pushes and HTC move into it
+toggleMenu=function(force){ if(force===false){ const m=document.getElementById('menu'); if(m) m.hidden=true; return; } openMore(); };
+(function(){ const tabs=document.querySelector('header .tabs'); if(!tabs||document.getElementById('tMore')) return;
+  const b=document.createElement('button'); b.id='tMore'; b.textContent='More'; b.onclick=openMore; tabs.appendChild(b); })();
+(function(){ const _ld=load_; load_=function(j){ _ld.apply(this,arguments); applyAccent(); }; })();
+
+/* ---- preferences saved to the signed-in person (team colors, Day/Night), so they stick on every device ---- */
+let PREFFOR=null;
+function savePrefs(p){ if(!ME||!MYPIN) return; try{ google.script.run.withFailureHandler(()=>{}).setMyPrefs(ME,MYPIN,p); }catch(e){} }
+function loadPrefs(){
+  if(!ME||!MYPIN||PREFFOR===ME) return; PREFFOR=ME; const who=ME;
+  google.script.run.withSuccessHandler(j=>{ if(ME!==who) return; let p={}; try{ p=JSON.parse(j)||{}; }catch(e){}
+      // saved choice wins; a choice made on this phone before it was saved goes up to the account
+      if('team' in p){ MYTEAM=p.team||null; try{ MYTEAM?localStorage.setItem('gmpTeam',MYTEAM):localStorage.removeItem('gmpTeam'); }catch(e){} }
+      else if(MYTEAM) savePrefs({team:MYTEAM});
+      if(p.theme){ THEME=p.theme; try{ localStorage.setItem('pickemTheme',THEME); }catch(e){} }
+      else if(THEME&&THEME!=='auto') savePrefs({theme:THEME});
+      applyTheme(); applyAccent(); render(); })
+    .withFailureHandler(()=>{ PREFFOR=null; }).getMyPrefs(ME,MYPIN); }
+(function(){ const _st=setTheme; setTheme=function(t){ _st.apply(this,arguments); savePrefs({theme:t}); }; })();
+(function(){ const _sl=syncLogin; syncLogin=function(){ const r=_sl.apply(this,arguments); if(!ME) PREFFOR=null; else setTimeout(loadPrefs,0); return r; }; })();
+(function(){ const _ld2=load_; load_=function(){ const r=_ld2.apply(this,arguments); setTimeout(loadPrefs,0); return r; }; })();
+
+/* =====================================================================================
+   HOLIDAY THEMES (dev) — Thanksgiving, Christmas, New Year's. Each turns on by date
+   (holiday week, or extended), dresses every screen with an animated scene, and hands
+   back to the team colors after. Settings live under More → Holiday themes.
+   ===================================================================================== */
+const HOLIBASE=((document.currentScript&&document.currentScript.src)||'https://zagaz15-lgtm.github.io/gomypicks/app.js').replace(/app\.js.*$/,'')+'holiday/';
+const HOLI={
+  thx:{name:'Thanksgiving',chip:'Thanksgiving',dark:true,accent:'#E8861A',on:'#1F1206',top:'#3B1A0B',
+       sky:'linear-gradient(180deg,#3B1A0B 0%,#6B2C10 45%,#A2481A 100%)',swatch:'linear-gradient(160deg,#4A2511,#E8861A)'},
+  xmas:{name:'Christmas',chip:'Christmas',accent:'#D62D20',accentN:'#EF4B3F',on:'#FFFFFF',top:'#050E1E',topD:'#8FB0C8',
+       sky:'linear-gradient(180deg,#050E1E 0%,#0B2238 45%,#1B3E52 75%,#2C5366 100%)',skyD:'linear-gradient(180deg,#8FB0C8 0%,#BCD3E2 40%,#E3EDF4 75%,#F4F8FB 100%)',
+       swatch:'linear-gradient(160deg,#0B3B2C,#D62D20)'},
+  nye:{name:'New Year’s',chip:'New Year’s',dark:true,accent:'#E2B33C',on:'#14110A',top:'#03040F',
+       sky:'linear-gradient(180deg,#03040F 0%,#0B0F2E 50%,#1C1F4A 100%)',swatch:'linear-gradient(160deg,#0B0F2E,#E2B33C)'}};
+const HOLIKEYS=['thx','xmas','nye'];
+// each holiday's dates: [holiday week], [extended]
+function thanksgivingDay(y){ const d=new Date(y,10,1); const first=(4-d.getDay()+7)%7; return new Date(y,10,1+first+21); }
+function holiRanges(key,now){
+  const y=now.getFullYear(), day=(Y,M,D)=>new Date(Y,M,D), end=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate(),23,59,59);
+  if(key==='thx'){ const t=thanksgivingDay(y); return {week:[day(y,10,t.getDate()-3),end(day(y,10,t.getDate()+3))],ext:[day(y,10,1),end(day(y,10,t.getDate()+3))]}; }
+  if(key==='xmas') return {week:[day(y,11,20),end(day(y,11,27))],ext:[day(y,11,1),end(day(y,11,27))]};
+  const yy=now.getMonth()===11?y:y-1;           // New Year's runs from Dec 28 into the new year
+  return {week:[day(yy,11,28),end(day(yy+1,0,4))],ext:[day(yy,11,28),end(day(yy+1,1,15))]};   // extended: through the end of the season
+}
+const fmtD=d=>d.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'}), fmtS=d=>d.toLocaleDateString([], {month:'short',day:'numeric'});
+let HOLIPREF={on:true,thx:'week',xmas:'ext',nye:'week'}, HOLIPREV='';
+try{ const s=JSON.parse(localStorage.getItem('gmpHoli')||'null'); if(s) HOLIPREF=Object.assign(HOLIPREF,s); HOLIPREV=localStorage.getItem('gmpHoliPrev')||''; }catch(e){}
+const holiCode=()=>[HOLIPREF.on?1:0,HOLIPREF.thx,HOLIPREF.xmas,HOLIPREF.nye].join('|');
+function holiFromCode(c){ const p=String(c||'').split('|'); if(p.length!==4) return false; HOLIPREF={on:p[0]==='1',thx:p[1],xmas:p[2],nye:p[3]}; try{ localStorage.setItem('gmpHoli',JSON.stringify(HOLIPREF)); }catch(e){} return true; }
+function activeHoliday(){
+  if(HOLIPREV) return HOLIPREV==='none'?null:HOLIPREV;
+  if(!HOLIPREF.on) return null; const now=new Date();
+  for(const k of HOLIKEYS){ const m=HOLIPREF[k]; if(m!=='week'&&m!=='ext') continue; const r=holiRanges(k,now)[m]; if(now>=r[0]&&now<=r[1]) return k; }
+  return null; }
+function holiDark(k){ return !!(k&&(HOLI[k].dark||isDark())); }
+
+/* ---- scene pieces ---- */
+function holiRand(seed){ let s=seed; return ()=>{ s=(s*16807)%2147483647; return (s-1)/2147483646; }; }
+function holiStars(n,maxTop,seed){ const r=holiRand(seed); let h=''; for(let i=0;i<n;i++) h+=`<i class="hstar" style="left:${(r()*100).toFixed(1)}%;top:${(r()*maxTop).toFixed(1)}%;animation-duration:${(2+r()*3).toFixed(1)}s;animation-delay:${(-r()*5).toFixed(1)}s"></i>`; return h; }
+function holiSnow(n,seed){ const r=holiRand(seed); let h=''; for(let i=0;i<n;i++){ const s=[2,3,3,4,5,6][Math.floor(r()*6)];
+  h+=`<i class="hsnow" style="left:${(r()*100).toFixed(1)}%;width:${s}px;height:${s}px;opacity:${(.5+r()*.45).toFixed(2)};--dx:${Math.round(r()*60-30)}px;animation-duration:${(r()*9+7)*(6/(s+2))|0}s;animation-delay:${(-r()*16).toFixed(1)}s"></i>`; } return h; }
+const LEAFP=['<path d="M12 2l2 4 4-1-1 4 4 2-4 2 1 4-4-1-2 4-2-4-4 1 1-4-4-2 4-2-1-4 4 1z"/><path d="M12 9v13" stroke="#4A2511" stroke-width="1.1" fill="none"/>',
+  '<path d="M12 2c2 2 1 4 3 4s3-2 4 0-1 3 0 4 3 1 2 3-3 0-3 2 1 3-1 4-3-1-4 1-1 3-2 1 0-3-2-3-3 1-3-1 2-2 1-3-3-1-2-3 3 0 3-2-2-3 0-4 2 1 3-1 0-3 2-4z"/><path d="M12 8v14" stroke="#4A2511" stroke-width="1.1" fill="none"/>'];
+function holiLeaves(n,seed){ const r=holiRand(seed), C=['#E8861A','#C8471B','#F2B33D','#9C3D14','#D9661F','#B5551A']; let h='';
+  for(let i=0;i<n;i++){ const s=[18,22,26,30,34][Math.floor(r()*5)], d=(9+r()*8).toFixed(1), dl=(-r()*17).toFixed(1);
+    h+=`<i class="hleafw" style="left:${(r()*100).toFixed(1)}%;animation-duration:${(d/3).toFixed(1)}s;animation-delay:${dl}s"><svg class="hleaf" width="${s}" height="${s}" viewBox="0 0 24 24" fill="${C[Math.floor(r()*C.length)]}" style="--dx:${Math.round(r()*120-60)}px;--rot:${(r()<.5?-1:1)*Math.round(300+r()*420)}deg;animation-duration:${d}s;animation-delay:${dl}s">${LEAFP[Math.floor(r()*2)]}</svg></i>`; }
+  return h; }
+// fireworks: rockets launch from the bottom of the screen and burst at different heights, left to right, in mixed colors and styles
+function holiFireworks(){
+  const r=holiRand(27), P=['#F6D77A','#FF7AB6','#7FD4FF','#B48CFF','#FFFFFF','#FF5A5A','#6CFFB0','#FFB347'], pick=()=>P[Math.floor(r()*P.length)];
+  const STY=['peony','ring','willow','double','chrys','palm'];
+  let h='';
+  for(let i=0;i<11;i++){
+    const x=6+((i*37)%88)+(r()*8-4), y=8+r()*46, R=Math.round(48+r()*50), d=(3.6+r()*2.4).toFixed(2), dl=(-(i*.9+r()*.5)).toFixed(2);
+    const sty=STY[i%STY.length], c1=pick(), c2=r()<.6?pick():c1;
+    let g=''; const n=sty==='palm'?8:sty==='ring'?24:18;
+    for(let a=0;a<n;a++){ const t=a*2*Math.PI/n+(sty==='palm'?.2:0), cs=Math.cos(t), sn=Math.sin(t), col=a%2?c2:c1;
+      if(sty==='ring'){ g+=`<circle cx="${(R*cs).toFixed(1)}" cy="${(R*sn).toFixed(1)}" r="2.6" fill="${col}"/>`; continue; }
+      const inner=sty==='chrys'?.08:.22, outer=sty==='palm'?1.05:1;
+      g+=`<line x1="${(R*inner*cs).toFixed(1)}" y1="${(R*inner*sn).toFixed(1)}" x2="${(R*outer*cs).toFixed(1)}" y2="${(R*outer*sn).toFixed(1)}" stroke="${col}" stroke-width="${sty==='palm'?3.4:sty==='chrys'?1.4:2.4}" stroke-linecap="round"/>`;
+      if(sty!=='willow'&&sty!=='chrys') g+=`<circle cx="${(R*1.1*cs).toFixed(1)}" cy="${(R*1.1*sn).toFixed(1)}" r="${sty==='palm'?3.4:2.4}" fill="${col}"/>`;
+      if(sty==='double') g+=`<circle cx="${(R*.55*cs).toFixed(1)}" cy="${(R*.55*sn).toFixed(1)}" r="2" fill="${c2}"/>`;
+      if(sty==='chrys') for(let k=1;k<4;k++) g+=`<circle cx="${(R*(.3+k*.25)*cs).toFixed(1)}" cy="${(R*(.3+k*.25)*sn).toFixed(1)}" r="1.4" fill="${col}"/>`;
+    }
+    const W=2*R+16;
+    h+=`<div class="hfw" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%"><i class="hrocket" style="--h:${(104-y).toFixed(0)}vh;background:linear-gradient(180deg,${c1},rgba(255,255,255,0));animation-duration:${d}s;animation-delay:${dl}s"></i>`+
+       `<i class="hflash" style="background:radial-gradient(circle,${c1}88 0%,transparent 70%);animation-duration:${d}s;animation-delay:${dl}s"></i>`+
+       `<svg class="hburst ${sty}" width="${W}" height="${W}" viewBox="${-W/2} ${-W/2} ${W} ${W}" style="left:${-W/2}px;top:${-W/2}px;filter:drop-shadow(0 0 6px ${c1});animation-duration:${d}s;animation-delay:${dl}s">${g}</svg></div>`;
+  }
+  return h; }
+// a strand of multi-colored bulbs; width in px, or fills its box when width is null
+function holiLights(cls){ const n=24, step=26, C=['#FF4D4D','#FFD84D','#4DFF88','#4DB8FF']; let cord='M0 4 ', b='';
+  for(let i=0;i<n;i++){ cord+=`Q ${i*step+step/2} 18 ${(i+1)*step} 4 `;
+    b+=`<i class="hbulb" style="left:${i*step+step/2-4.5}px;background:${C[i%4]};color:${C[i%4]};animation-duration:${(2.4+(i%3)*.5).toFixed(1)}s;animation-delay:${(-(i*.37)%2.4).toFixed(2)}s"></i>`; }
+  return `<div class="hlights ${cls}" aria-hidden="true"><svg width="${n*step}" height="30" viewBox="0 0 ${n*step} 30"><path d="${cord}" fill="none" stroke="#0A2A1F" stroke-width="2"/></svg>${b}</div>`; }
+function holiScene(k,dark){
+  if(k==='thx') return holiLeaves(22,11)+'<i class="hglow"></i>';
+  if(k==='xmas') return (dark?holiStars(30,40,3):'')+`<i class="hforest" style="background-image:url('${HOLIBASE}forest-${dark?'night':'day'}.svg')"></i>`+holiSnow(dark?70:60,9);
+  if(k==='nye') return holiStars(40,60,5)+holiFireworks()+`<i class="hcity" style="background-image:url('${HOLIBASE}city.svg')"></i>`;
+  return ''; }
+
+/* ---- turn the theme on/off ---- */
+let HOLINOW=null, HOLIDRAWN='';
+function sendHoliPref(){ try{ if(window.top!==window) window.top.postMessage({pickemHoliPref:{on:HOLIPREF.on,thx:HOLIPREF.thx,xmas:HOLIPREF.xmas,prev:HOLIPREV}},'*'); }catch(e){} }
+function applyHoliday(){
+  sendHoliPref();
+  const k=activeHoliday(), root=document.documentElement, dark=holiDark(k), sig=k?k+(dark?'N':'D'):'';
+  HOLINOW=k;
+  HOLIKEYS.forEach(x=>root.classList.toggle('holi-'+x,x===k));
+  root.classList.toggle('holi',!!k); root.classList.toggle('holi-dark',!!k&&dark); root.classList.toggle('holi-day',!!k&&!dark);
+  let fx=document.getElementById('holifx');
+  if(!k){ if(fx) fx.remove(); document.querySelectorAll('.hlights').forEach(e=>e.remove()); HOLIDRAWN=''; return; }
+  const H=HOLI[k], rs=root.style;
+  rs.setProperty('--holisky',dark||!H.skyD?H.sky:H.skyD);
+  rs.setProperty('--accent',k==='xmas'&&dark?H.accentN:H.accent); rs.setProperty('--accentInk',k==='xmas'?(dark?'#FF8A80':'#B42318'):H.accent);
+  rs.setProperty('--navy',k==='xmas'?(dark?'#FF8A80':'#B42318'):H.accent); rs.setProperty('--onAccent',H.on);
+  if(!fx){ fx=document.createElement('div'); fx.id='holifx'; fx.setAttribute('aria-hidden','true'); document.body.insertBefore(fx,document.body.firstChild); }
+  if(HOLIDRAWN!==sig){ fx.innerHTML=holiScene(k,dark); HOLIDRAWN=sig; }
+  // lights: along the top of the header and the tab bar (Christmas)
+  const hd=document.querySelector('header'), tb=document.querySelector('header .tabs');
+  document.querySelectorAll('.hlights').forEach(e=>e.remove());
+  if(k==='xmas'){ if(hd) hd.insertAdjacentHTML('afterbegin',holiLights('htop')); if(tb) tb.insertAdjacentHTML('afterbegin',holiLights('hnav')); }
+}
+// holidays take over from the team colors while they're on
+(function(){ const _aa=applyAccent; applyAccent=function(){
+  if(activeHoliday()){ const r=document.documentElement.style;
+    ['--bg','--head','--line','--card','--chip','--band','--bandAlt','--thead','--stripeA','--stripeB'].forEach(v=>r.removeProperty(v));
+    document.documentElement.classList.remove('teamed'); applyHoliday(); return; }
+  ['--holisky'].forEach(v=>document.documentElement.style.removeProperty(v));
+  applyHoliday(); return _aa.apply(this,arguments); }; })();
+setInterval(()=>{ if(activeHoliday()!==HOLINOW) applyAccent(); },60000);   // midnight rollover
+
+/* ---- Home: holiday art and greeting ---- */
+function holiHomeArt(k){
+  if(k==='xmas') return `<img class="hart hsleigh" src="${HOLIBASE}sleigh.png" alt="Santa and his sleigh">`+`<div class="hbandsnow" aria-hidden="true">${holiSnow(40,21)}</div>`;
+  if(k==='thx') return `<img class="hart hturkey" src="${HOLIBASE}thanksgiving.png" alt="Happy Thanksgiving">`;
+  if(k==='nye'){ const n=new Date(), y=n.getMonth()===11?n.getFullYear()+1:n.getFullYear(); return `<div class="hart hyear">Happy ${y}!</div>`; }
+  return ''; }
+function holiGreet(k,first){ const nm=first?', '+esc(first):'';
+  return k==='xmas'?`Merry Christmas${nm}.`:k==='thx'?`Happy Thanksgiving${nm}.`:k==='nye'?`Happy New Year${nm}.`:''; }
+(function(){ const _hh=homeHero; homeHero=function(){ let h=_hh.apply(this,arguments); const k=HOLINOW; if(!k||!h) return h;
+  const first=((D.bookies||[]).find(b=>b.name===ME)||{}).first||ME;
+  h=h.replace('<div class="hband">','<div class="hband">'+holiHomeArt(k));
+  h=h.replace(/<h2 class="hh1">([^<]*)<\/h2>/,(m,t)=>`<h2 class="hh1">${holiGreet(k,ME?first:'')} ${t.replace(/^Hey [^,]*, /,'').replace(/^./,c=>c.toUpperCase())}</h2>`);
+  return h; }; })();
+
+/* ---- More → Holiday themes ---- */
+MI.holi='<path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/><circle cx="12" cy="12" r="3"/>';
+(function(){ const _dm=drawMore; drawMore=function(){ _dm.apply(this,arguments); const el=document.getElementById('morebody'); if(!el) return;
+  const k=activeHoliday(), row=moreRow('holi','Holiday themes',k?HOLI[k].name+' theme is on'+(HOLIPREV?' (preview)':''):HOLIPREF.on?'Thanksgiving, Christmas, New Year’s':'Off','drawHolidays()');
+  const lists=el.querySelectorAll('.mlist'); if(lists.length) lists[0].insertAdjacentHTML('beforeend',row); }; })();
+function setHoliPref(p){ Object.assign(HOLIPREF,p); try{ localStorage.setItem('gmpHoli',JSON.stringify(HOLIPREF)); }catch(e){} savePrefs({holiday:holiCode()}); applyAccent(); render(); drawHolidays(); }
+function setHoliPreview(k){ HOLIPREV=k; try{ k?localStorage.setItem('gmpHoliPrev',k):localStorage.removeItem('gmpHoliPrev'); }catch(e){} applyAccent(); render(); drawHolidays(); }
+function drawHolidays(){
+  const el=document.getElementById('morebody'); if(!el) return; const now=new Date();
+  const modes=[['off','Off'],['week','Holiday week'],['ext','Extended']];
+  el.innerHTML=`<button class="mback" onclick="drawMore()">‹ More</button><h3 style="margin:6px 4px 2px">Holiday themes</h3>
+    <div class="muted" style="font-size:13px;margin:0 4px 12px">The app dresses up for each holiday, then goes back to your team colors. Pick how long each one stays on.</div>
+    <div class="hset hsw"><div><b>Holiday themes</b><i>Saved to your account, like team colors</i></div><button role="switch" aria-checked="${HOLIPREF.on}" aria-label="Holiday themes" class="hswitch${HOLIPREF.on?' on':''}" onclick="setHoliPref({on:${!HOLIPREF.on}})"><span></span></button></div>`+
+    HOLIKEYS.map(k=>{ const r=holiRanges(k,now), H=HOLI[k];
+      return `<div class="hset${HOLIPREF.on?'':' dim'}"><div class="hsrow"><span class="hswatch" style="background:${H.swatch}"></span><div><b>${H.name}</b><i>Holiday week: ${fmtD(r.week[0])} – ${fmtD(r.week[1])}</i><i>Extended: ${fmtS(r.ext[0])} – ${k==='nye'?'end of the season':fmtS(r.ext[1])}</i></div></div>
+        <div class="seg hseg">${modes.map(([m,l])=>`<button class="${HOLIPREF[k]===m?'on':''}" ${HOLIPREF.on?'':'disabled'} onclick="setHoliPref({${k}:'${m}'})">${l}</button>`).join('')}</div></div>`; }).join('')+
+    `<div class="mlab">Preview on this phone</div><div class="seg hseg hprev">${[['','By date'],['thx','Thanksgiving'],['xmas','Christmas'],['nye','New Year’s'],['none','None']].map(([k,l])=>`<button class="${HOLIPREV===k?'on':''}" onclick="setHoliPreview('${k}')">${l}</button>`).join('')}</div>
+    <div class="muted" style="font-size:12px;margin:6px 4px 0">Preview shows a theme now without changing your dates. “By date” goes back to normal.</div>`; }
+// prefs: the holiday setting rides along with team colors and Day/Night
+(function(){ const _lp=loadPrefs; loadPrefs=function(){ if(!ME||!MYPIN||PREFFOR===ME) return _lp.apply(this,arguments); const who=ME, r=_lp.apply(this,arguments);
+  try{ google.script.run.withSuccessHandler(j=>{ if(ME!==who) return; let p={}; try{ p=JSON.parse(j)||{}; }catch(e){}
+      if(p.holiday){ if(holiFromCode(p.holiday)){ applyAccent(); render(); } } else if(localStorage.getItem('gmpHoli')) savePrefs({holiday:holiCode()}); }).withFailureHandler(()=>{}).getMyPrefs(who,MYPIN); }catch(e){}
+  return r; }; })();
+try{ applyAccent(); }catch(e){}
+
+/* ---- the home-screen page shows a sliver above the app: keep it the same color as the app's header, whatever is on ---- */
+let EDGE='';
+function postEdge(){ try{ if(window.top===window) return; const hd=document.querySelector('header'); if(!hd) return;
+  let c=getComputedStyle(hd).backgroundColor;
+  if(!c||c==='transparent'||/rgba\(.*,\s*0\)$/.test(c)){ const k=HOLINOW; c=k?(holiDark(k)||!HOLI[k].topD?HOLI[k].top:HOLI[k].topD):getComputedStyle(document.documentElement).getPropertyValue('--head').trim()||'#0A0F1A'; }
+  if(c===EDGE) return; EDGE=c; window.top.postMessage({pickemHead:c,turfA:c,turfB:c},'*'); }catch(e){} }
+(function(){ const _a=applyAccent; applyAccent=function(){ const r=_a.apply(this,arguments); EDGE=''; postEdge(); return r; }; })();
+(function(){ const _r=render; render=function(){ const r=_r.apply(this,arguments); postEdge(); return r; }; })();
+(function(){ const _t=applyTheme; applyTheme=function(){ const r=_t.apply(this,arguments); EDGE=''; setTimeout(postEdge,30); return r; }; })();
+setTimeout(postEdge,0);
