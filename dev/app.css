@@ -1008,3 +1008,6 @@ html.holi-xmas.teamhome header h1,html.holi-xmas.teamhome header .brand{color:#f
 .hswitch{width:52px;height:30px;border-radius:99px;border:0;background:var(--line);position:relative;cursor:pointer;flex:none}
 .hswitch span{position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
 .hswitch.on{background:var(--accent)}.hswitch.on span{left:25px}
+
+/* the More tab replaces the ☰ button: top bar keeps only Refresh */
+html.gmpdev #menuBtn,#menuBtn{display:none!important}
