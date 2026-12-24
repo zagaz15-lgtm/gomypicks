@@ -1501,8 +1501,8 @@ function drawSideBets(){
     h+=`<div class="sec sbsum"><div class="sbsl"><b>${esc(SBWHO)} as the bets stand</b><span class="sbnet ${t.net>0?'up':t.net<0?'dn':''}">${sbMoney(t.net)}</span></div>
       <div class="muted" style="font-size:12.5px">${t.net>0?'Would collect $'+t.net:t.net<0?'Would pay $'+Math.abs(t.net):'All square'} across ${bets.length} bet${bets.length===1?'':'s'}${t.settled?` · settled so far ${sbMoney(t.settled)}`:''}</div>
       ${t.items.map(i=>`<div class="sbitem">${i.dir==='gets'?'🎁 Gets':'📦 Owes'} ${esc(i.what)} ${i.dir==='gets'?'from '+esc(i.from):'to '+esc(i.to)}</div>`).join('')}</div>`; }
-  else { const nets=ppl.map(n=>({n,...sbNet(all,n)})).filter(x=>x.net||x.items.length).sort((a,b)=>b.net-a.net);
-    if(nets.length) h+=`<div class="sec"><div class="cmphd">Where everyone stands</div><div class="sbnets">${nets.map(x=>`<button onclick="SBWHO='${esc(x.n).replace(/'/g,"\\'")}';drawSideBets()"><span>${esc(x.n)}</span><b class="${x.net>0?'up':x.net<0?'dn':''}">${sbMoney(x.net)}</b></button>`).join('')}</div>
+  else { const nets=ppl.map(n=>({n,...sbNet(all,n)})).sort((a,b)=>b.net-a.net||a.n.localeCompare(b.n));   // everyone in any bet, $0 included
+    if(nets.length) h+=`<div class="sec"><div class="cmphd">Where everyone stands</div><div class="sbnets">${nets.map(x=>`<button onclick="SBWHO='${esc(x.n).replace(/'/g,"\\'")}';drawSideBets()"><span>${esc(x.n)}</span><b class="${x.net>0?'up':x.net<0?'dn':''}">${x.net?sbMoney(x.net):'$0'}</b></button>`).join('')}</div>
       <div class="muted" style="font-size:12px;margin-top:6px">As the bets stand right now (open bets count whoever is ahead). Tap a name for their bets.</div></div>`; }
   h+=bets.length?bets.map(b=>{ const done=!!b.settled, mine=SBWHO?((b.money||{})[SBWHO]||0):null;
     return `<div class="sec sbbet"><div class="sbhd"><div><b>${esc(b.proposer||'—')}</b> <span class="muted">vs</span> <b>${esc(b.takers||'—')}</b><div class="sbkind">${esc(b.kind||'')}</div></div>
