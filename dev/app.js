@@ -1822,10 +1822,29 @@ function holiLeaves(n,seed){ const r=holiRand(seed), C=['#E8861A','#C8471B','#F2
   for(let i=0;i<n;i++){ const s=[18,22,26,30,34][Math.floor(r()*5)], d=(9+r()*8).toFixed(1), dl=(-r()*17).toFixed(1);
     h+=`<i class="hleafw" style="left:${(r()*100).toFixed(1)}%;animation-duration:${(d/3).toFixed(1)}s;animation-delay:${dl}s"><svg class="hleaf" width="${s}" height="${s}" viewBox="0 0 24 24" fill="${C[Math.floor(r()*C.length)]}" style="--dx:${Math.round(r()*120-60)}px;--rot:${(r()<.5?-1:1)*Math.round(300+r()*420)}deg;animation-duration:${d}s;animation-delay:${dl}s">${LEAFP[Math.floor(r()*2)]}</svg></i>`; }
   return h; }
-function holiFireworks(){ const F=[[23,14,'#F6D77A',60,4.2,0,.62],[77,11,'#FF7AB6',52,4.8,-1.6,.66],[51,27,'#7FD4FF',46,3.9,-2.6,.5],[15,39,'#B48CFF',40,5.2,-3.4,.4],[85,36,'#F6D77A',44,4.5,-.8,.45],[46,7,'#FFFFFF',36,5.6,-4.2,.7]];
-  return F.map(([x,y,c,R,d,dl,h])=>{ let rays=''; for(let a=0;a<16;a++){ const t=a*Math.PI/8, cs=Math.cos(t), sn=Math.sin(t);
-      rays+=`<line x1="${(R*.25*cs).toFixed(1)}" y1="${(R*.25*sn).toFixed(1)}" x2="${(R*cs).toFixed(1)}" y2="${(R*sn).toFixed(1)}" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/><circle cx="${(R*1.08*cs).toFixed(1)}" cy="${(R*1.08*sn).toFixed(1)}" r="2.2" fill="${c}"/>`; }
-    return `<div class="hfw" style="left:${x}%;top:${y}%"><i class="hrocket" style="--h:${h*100}vh;animation-duration:${d}s;animation-delay:${dl}s"></i><svg class="hburst" width="${2*R+12}" height="${2*R+12}" viewBox="${-R-6} ${-R-6} ${2*R+12} ${2*R+12}" style="left:${-R-6}px;top:${-R-6}px;animation-duration:${d}s;animation-delay:${dl}s">${rays}</svg></div>`; }).join(''); }
+// fireworks: rockets launch from the bottom of the screen and burst at different heights, left to right, in mixed colors and styles
+function holiFireworks(){
+  const r=holiRand(27), P=['#F6D77A','#FF7AB6','#7FD4FF','#B48CFF','#FFFFFF','#FF5A5A','#6CFFB0','#FFB347'], pick=()=>P[Math.floor(r()*P.length)];
+  const STY=['peony','ring','willow','double','chrys','palm'];
+  let h='';
+  for(let i=0;i<11;i++){
+    const x=6+((i*37)%88)+(r()*8-4), y=8+r()*46, R=Math.round(48+r()*50), d=(3.6+r()*2.4).toFixed(2), dl=(-(i*.9+r()*.5)).toFixed(2);
+    const sty=STY[i%STY.length], c1=pick(), c2=r()<.6?pick():c1;
+    let g=''; const n=sty==='palm'?8:sty==='ring'?24:18;
+    for(let a=0;a<n;a++){ const t=a*2*Math.PI/n+(sty==='palm'?.2:0), cs=Math.cos(t), sn=Math.sin(t), col=a%2?c2:c1;
+      if(sty==='ring'){ g+=`<circle cx="${(R*cs).toFixed(1)}" cy="${(R*sn).toFixed(1)}" r="2.6" fill="${col}"/>`; continue; }
+      const inner=sty==='chrys'?.08:.22, outer=sty==='palm'?1.05:1;
+      g+=`<line x1="${(R*inner*cs).toFixed(1)}" y1="${(R*inner*sn).toFixed(1)}" x2="${(R*outer*cs).toFixed(1)}" y2="${(R*outer*sn).toFixed(1)}" stroke="${col}" stroke-width="${sty==='palm'?3.4:sty==='chrys'?1.4:2.4}" stroke-linecap="round"/>`;
+      if(sty!=='willow'&&sty!=='chrys') g+=`<circle cx="${(R*1.1*cs).toFixed(1)}" cy="${(R*1.1*sn).toFixed(1)}" r="${sty==='palm'?3.4:2.4}" fill="${col}"/>`;
+      if(sty==='double') g+=`<circle cx="${(R*.55*cs).toFixed(1)}" cy="${(R*.55*sn).toFixed(1)}" r="2" fill="${c2}"/>`;
+      if(sty==='chrys') for(let k=1;k<4;k++) g+=`<circle cx="${(R*(.3+k*.25)*cs).toFixed(1)}" cy="${(R*(.3+k*.25)*sn).toFixed(1)}" r="1.4" fill="${col}"/>`;
+    }
+    const W=2*R+16;
+    h+=`<div class="hfw" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%"><i class="hrocket" style="--h:${(104-y).toFixed(0)}vh;background:linear-gradient(180deg,${c1},rgba(255,255,255,0));animation-duration:${d}s;animation-delay:${dl}s"></i>`+
+       `<i class="hflash" style="background:radial-gradient(circle,${c1}88 0%,transparent 70%);animation-duration:${d}s;animation-delay:${dl}s"></i>`+
+       `<svg class="hburst ${sty}" width="${W}" height="${W}" viewBox="${-W/2} ${-W/2} ${W} ${W}" style="left:${-W/2}px;top:${-W/2}px;filter:drop-shadow(0 0 6px ${c1});animation-duration:${d}s;animation-delay:${dl}s">${g}</svg></div>`;
+  }
+  return h; }
 // a strand of multi-colored bulbs; width in px, or fills its box when width is null
 function holiLights(cls){ const n=24, step=26, C=['#FF4D4D','#FFD84D','#4DFF88','#4DB8FF']; let cord='M0 4 ', b='';
   for(let i=0;i<n;i++){ cord+=`Q ${i*step+step/2} 18 ${(i+1)*step} 4 `;
@@ -1873,7 +1892,7 @@ setInterval(()=>{ if(activeHoliday()!==HOLINOW) applyAccent(); },60000);   // mi
 function holiHomeArt(k){
   if(k==='xmas') return `<img class="hart hsleigh" src="${HOLIBASE}sleigh.png" alt="Santa and his sleigh">`+`<div class="hbandsnow" aria-hidden="true">${holiSnow(40,21)}</div>`;
   if(k==='thx') return `<img class="hart hturkey" src="${HOLIBASE}thanksgiving.png" alt="Happy Thanksgiving">`;
-  if(k==='nye'){ const n=new Date(), y=n.getMonth()===11?n.getFullYear()+1:n.getFullYear(); return `<div class="hart hyear">${y}</div>`; }
+  if(k==='nye'){ const n=new Date(), y=n.getMonth()===11?n.getFullYear()+1:n.getFullYear(); return `<div class="hart hyear">Happy ${y}!</div>`; }
   return ''; }
 function holiGreet(k,first){ const nm=first?', '+esc(first):'';
   return k==='xmas'?`Merry Christmas${nm}.`:k==='thx'?`Happy Thanksgiving${nm}.`:k==='nye'?`Happy New Year${nm}.`:''; }
