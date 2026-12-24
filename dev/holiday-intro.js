@@ -178,6 +178,100 @@ function snow(t,front){ ctx.fillStyle='#fff'; SNOW.forEach((s,i)=>{ if((i%4===0)
   ctx.globalAlpha=front?.95:.7; ctx.beginPath(); ctx.arc(x,y*H,s.s*(front?1.8:1),0,TAU); ctx.fill(); }); ctx.globalAlpha=1; }
 function sleigh(x,y,w,dir,rot){ if(!SL.complete||!SL.naturalWidth) return; const h=w*SL.naturalHeight/SL.naturalWidth;
   ctx.save(); ctx.translate(x,y); ctx.rotate(rot||0); ctx.scale(dir,1); ctx.drawImage(SL,-w*.18,-h/2,w,h); ctx.restore(); }   // the sleigh sits at the left of the picture
+
+/* ---------- hand-drawn Santa, sleigh and reindeer ---------- */
+let DRAWN=true;
+const SKIN='#F5C9A8', RED='#D62D20', REDD='#9E1B12', GOLD='#F2B33D', FUR='#FFFFFF', BROWN='#8B5A2B', BROWND='#5E3A1A';
+function circ(x,y,r,c){ ctx.fillStyle=c; ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.fill(); }
+function ell(x,y,rx,ry,rot,c){ ctx.fillStyle=c; ctx.beginPath(); ctx.ellipse(x,y,rx,ry,rot||0,0,TAU); ctx.fill(); }
+function antler(x,y,dir,s){ ctx.strokeStyle=BROWND; ctx.lineWidth=2.6*s; ctx.lineCap='round'; ctx.beginPath();
+  ctx.moveTo(x,y); ctx.quadraticCurveTo(x+dir*6*s,y-14*s,x+dir*2*s,y-24*s);
+  ctx.moveTo(x+dir*3*s,y-8*s); ctx.lineTo(x+dir*11*s,y-13*s); ctx.moveTo(x+dir*4*s,y-16*s); ctx.lineTo(x+dir*12*s,y-22*s); ctx.moveTo(x+dir*3*s,y-20*s); ctx.lineTo(x-dir*4*s,y-28*s); ctx.stroke(); }
+function reindeerSide(x,y,ph,rudolph){
+  const bob=Math.sin(ph)*3; ctx.save(); ctx.translate(x,y+bob);
+  // legs: galloping
+  const leg=(lx,a,len)=>{ ctx.save(); ctx.translate(lx,-34); ctx.rotate(a); ctx.strokeStyle=BROWND; ctx.lineWidth=5; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,len*.55); ctx.rotate(-a*.9); ctx.lineTo(0,len*.55+len*.45); ctx.stroke(); circ(0,len+1,3.2,'#2B1A0C'); ctx.restore(); };
+  leg(-20,Math.sin(ph)*.8+.5,26); leg(-14,Math.sin(ph+.6)*.8+.5,26); leg(18,Math.sin(ph+Math.PI)*.8-.4,26); leg(24,Math.sin(ph+Math.PI+.6)*.8-.4,26);
+  // tail, body, belly
+  ell(-32,-44,6,4,-.5,FUR); ell(0,-40,30,14,0,BROWN); ell(2,-33,22,6,0,'#C49A6C');
+  // neck and head
+  ctx.fillStyle=BROWN; ctx.beginPath(); ctx.moveTo(18,-50); ctx.quadraticCurveTo(26,-64,32,-70); ctx.lineTo(40,-64); ctx.quadraticCurveTo(34,-48,28,-36); ctx.closePath(); ctx.fill();
+  ell(40,-70,12,8,.25,BROWN); ell(50,-66,6,5,.3,'#C49A6C');
+  if(rudolph){ const g=ctx.createRadialGradient(55,-65,0,55,-65,16); g.addColorStop(0,'rgba(255,60,60,.75)'); g.addColorStop(1,'rgba(255,60,60,0)'); ctx.fillStyle=g; ctx.fillRect(38,-82,34,34); circ(55,-65,4.2,'#FF2B2B'); }
+  else circ(55,-65,3,'#1B0F07');
+  circ(41,-73,2,'#111'); ell(33,-78,6,3,-.7,BROWND); antler(36,-77,1,1); antler(31,-76,-1,.85);
+  // harness: collar with a bell, chest strap
+  ctx.strokeStyle=RED; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(22,-56); ctx.lineTo(30,-40); ctx.stroke(); circ(29,-38,3.2,GOLD);
+  ctx.strokeStyle=GOLD; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(-26,-40); ctx.lineTo(22,-46); ctx.stroke();
+  ctx.restore(); }
+function santaSide(x,y,s,t,dir){
+  ctx.save(); ctx.translate(x,y); ctx.scale(s*dir,s);
+  // reins first so they sit behind
+  const deer=[[100,-6,0],[168,-12,1.3],[236,-18,2.6]];
+  ctx.strokeStyle='#6B3A18'; ctx.lineWidth=1.6; deer.forEach(([dx,dy])=>{ ctx.beginPath(); ctx.moveTo(14,-72); ctx.quadraticCurveTo((14+dx)/2,-40+dy,dx+24,-50+dy+Math.sin(t*10+dx)*3); ctx.stroke(); });
+  deer.forEach(([dx,dy,o],i)=>reindeerSide(dx,dy,t*10+o,i===2));
+  // sack of toys
+  ell(-48,-66,18,20,-.2,'#8A5A2E'); ctx.fillStyle='#2F8F4E'; ctx.fillRect(-56,-92,12,12); ctx.fillStyle=GOLD; ctx.fillRect(-51,-92,2,12);
+  ctx.strokeStyle='#fff'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(-40,-80); ctx.lineTo(-40,-98); ctx.arc(-35,-98,5,Math.PI,0); ctx.stroke();
+  ctx.strokeStyle=RED; ctx.lineWidth=3; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(-40,-80); ctx.lineTo(-40,-98); ctx.arc(-35,-98,5,Math.PI,0); ctx.stroke(); ctx.setLineDash([]);
+  // Santa
+  ell(-14,-62,20,22,0,RED); ctx.fillStyle='#1B1B1B'; ctx.fillRect(-33,-60,38,6); ctx.fillStyle=GOLD; ctx.fillRect(-18,-61,7,8);
+  circ(-6,-96,12,SKIN); 
+  ctx.fillStyle=FUR; ctx.beginPath(); [[-12,-88,7],[-4,-84,8],[4,-88,7],[-8,-80,6],[0,-79,6],[6,-82,5]].forEach(([bx,by,br])=>{ ctx.moveTo(bx+br,by); ctx.arc(bx,by,br,0,TAU); }); ctx.fill();
+  ell(2,-92,6,3,0,FUR); circ(5,-96,2.8,'#E8907A'); circ(-1,-100,1.8,'#111'); circ(-6,-93,3,'rgba(240,120,120,.5)');
+  ctx.fillStyle=RED; ctx.beginPath(); ctx.moveTo(-18,-104); ctx.quadraticCurveTo(-6,-128,10,-110); ctx.quadraticCurveTo(-14,-120,-30,-112); ctx.closePath(); ctx.fill();
+  ctx.fillStyle=FUR; ctx.beginPath(); ctx.ellipse(-4,-106,15,4,-.15,0,TAU); ctx.fill(); circ(-32,-112,5,FUR);
+  // arm out holding the reins
+  ctx.strokeStyle=RED; ctx.lineWidth=8; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(-6,-72); ctx.quadraticCurveTo(4,-66,12,-72); ctx.stroke(); circ(14,-72,4.5,'#1B1B1B');
+  // sleigh body
+  const g=ctx.createLinearGradient(0,-64,0,-12); g.addColorStop(0,'#E8473A'); g.addColorStop(1,REDD);
+  ctx.fillStyle=g; ctx.beginPath(); ctx.moveTo(-64,-66); ctx.quadraticCurveTo(-70,-30,-52,-14); ctx.lineTo(30,-14); ctx.quadraticCurveTo(58,-16,62,-44); ctx.quadraticCurveTo(66,-58,54,-60); ctx.quadraticCurveTo(46,-58,48,-50);
+  ctx.quadraticCurveTo(44,-36,24,-40); ctx.lineTo(-30,-42); ctx.quadraticCurveTo(-40,-60,-64,-66); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle=GOLD; ctx.lineWidth=3; ctx.stroke();
+  ctx.lineWidth=2; ctx.beginPath(); ctx.arc(-38,-28,7,0,TAU*.8); ctx.moveTo(-14,-28); ctx.arc(-20,-28,6,0,TAU*.8); ctx.stroke();
+  // runners
+  ctx.strokeStyle=GOLD; ctx.lineWidth=3.5; ctx.beginPath(); ctx.moveTo(-60,-2); ctx.lineTo(52,-2); ctx.quadraticCurveTo(76,-4,74,-22); ctx.arc(67,-22,7,0,Math.PI*1.4,true); ctx.stroke();
+  ctx.lineWidth=2.5; [-40,-6,28].forEach(sx=>{ ctx.beginPath(); ctx.moveTo(sx,-14); ctx.lineTo(sx-4,-2); ctx.stroke(); });
+  ctx.restore(); }
+// coming at the camera: reindeer head-on in a V, Rudolph closest; Santa in the sleigh, winding up to toss the ball
+function reindeerFront(x,y,s,ph,rudolph){
+  ctx.save(); ctx.translate(x,y+Math.sin(ph)*4*s); ctx.scale(s,s);
+  [-1,1].forEach(k=>{ ctx.strokeStyle=BROWND; ctx.lineWidth=6; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(k*9,14); ctx.lineTo(k*10,30+Math.sin(ph+k)*4); ctx.lineTo(k*6,36+Math.sin(ph+k)*4); ctx.stroke(); });
+  ell(0,8,20,24,0,BROWN); ell(0,12,12,16,0,'#C49A6C');
+  ctx.strokeStyle=RED; ctx.lineWidth=5; ctx.beginPath(); ctx.arc(0,-6,17,.2,Math.PI-.2); ctx.stroke(); circ(0,12,4,GOLD);
+  antler(-7,-30,-1,1.25); antler(7,-30,1,1.25);
+  ell(-15,-24,8,4,-.5,BROWND); ell(15,-24,8,4,.5,BROWND);
+  circ(0,-22,14,BROWN); ell(0,-14,9,7,0,'#C49A6C'); circ(-6,-26,2.4,'#111'); circ(6,-26,2.4,'#111');
+  if(rudolph){ const g=ctx.createRadialGradient(0,-12,0,0,-12,22); g.addColorStop(0,'rgba(255,60,60,.8)'); g.addColorStop(1,'rgba(255,60,60,0)'); ctx.fillStyle=g; ctx.fillRect(-24,-36,48,48); circ(0,-12,5.5,'#FF2B2B'); }
+  else circ(0,-12,4,'#1B0F07');
+  ctx.restore(); }
+function santaFront(x,y,s,t,windup,hasBall){
+  ctx.save(); ctx.translate(x,y); ctx.scale(s,s);
+  // sack peeking over the back, Santa
+  ell(36,-88,20,18,.3,'#8A5A2E');
+  ell(0,-70,28,26,0,RED); ctx.fillStyle='#1B1B1B'; ctx.fillRect(-28,-62,56,7); ctx.fillStyle=GOLD; ctx.fillRect(-6,-63,12,9);
+  // left arm waves, right arm winds up with the ball
+  ctx.strokeStyle=RED; ctx.lineWidth=11; ctx.lineCap='round';
+  const wv=Math.sin(t*8)*.4; ctx.beginPath(); ctx.moveTo(-22,-82); ctx.lineTo(-42,-108+wv*10); ctx.stroke(); circ(-44,-112+wv*10,6.5,'#1B1B1B');
+  const ax=lerp(32,48,windup), ay=lerp(-100,-146,windup); ctx.beginPath(); ctx.moveTo(22,-82); ctx.quadraticCurveTo(36,-96,ax,ay); ctx.stroke(); circ(ax,ay,6.5,'#1B1B1B');
+  if(hasBall) ball(ax+6,ay-14,30,-.6,false);
+  circ(0,-108,17,SKIN);
+  ctx.fillStyle=FUR; ctx.beginPath(); [[-12,-98,9],[0,-92,11],[12,-98,9],[-7,-86,8],[7,-86,8],[0,-80,7]].forEach(([bx,by,br])=>{ ctx.moveTo(bx+br,by); ctx.arc(bx,by,br,0,TAU); }); ctx.fill();
+  ell(-6,-102,7,3.5,.2,FUR); ell(6,-102,7,3.5,-.2,FUR); circ(0,-106,3.5,'#E8907A');
+  circ(-6,-113,2.2,'#111'); circ(6,-113,2.2,'#111'); circ(-10,-106,3,'rgba(240,120,120,.5)'); circ(10,-106,3,'rgba(240,120,120,.5)');
+  ctx.fillStyle=RED; ctx.beginPath(); ctx.moveTo(-17,-120); ctx.quadraticCurveTo(0,-150,20,-140); ctx.quadraticCurveTo(28,-136,24,-126); ctx.lineTo(17,-120); ctx.closePath(); ctx.fill();
+  ell(0,-121,19,5,0,FUR); circ(25,-124,6,FUR);
+  // sleigh front
+  const g=ctx.createLinearGradient(0,-60,0,-10); g.addColorStop(0,'#E8473A'); g.addColorStop(1,REDD);
+  ctx.fillStyle=g; ctx.beginPath(); ctx.moveTo(-70,-58); ctx.quadraticCurveTo(-74,-14,-50,-10); ctx.lineTo(50,-10); ctx.quadraticCurveTo(74,-14,70,-58); ctx.quadraticCurveTo(0,-44,-70,-58); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle=GOLD; ctx.lineWidth=4; ctx.stroke(); ctx.lineWidth=2.5; ctx.beginPath(); ctx.arc(0,-30,9,0,TAU); ctx.moveTo(-26,-30); ctx.arc(-32,-30,6,0,TAU); ctx.moveTo(38,-30); ctx.arc(32,-30,6,0,TAU); ctx.stroke();
+  ctx.lineWidth=4.5; [-1,1].forEach(k=>{ ctx.beginPath(); ctx.moveTo(k*44,-10); ctx.lineTo(k*46,4); ctx.quadraticCurveTo(k*48,18,k*36,16); ctx.arc(k*36,10,6,Math.PI/2,Math.PI*1.6,k<0); ctx.stroke(); });
+  ctx.restore();
+  // reindeer ahead of the sleigh (closer to the camera)
+  reindeerFront(x-s*82,y-s*170,s*1.15,t*10,false); reindeerFront(x+s*82,y-s*170,s*1.15,t*10+1.3,false); reindeerFront(x,y-s*250,s*1.35,t*10+2.6,true);
+}
+
 function sparkle(x,y,t0,t){ const k=t-t0; if(k<0||k>.8) return; for(let i=0;i<8;i++){ const a=i/8*TAU; ctx.fillStyle=`rgba(255,240,170,${1-k/.8})`;
   ctx.beginPath(); ctx.arc(x+Math.cos(a)*k*40,y+Math.sin(a)*k*40,2.2,0,TAU); ctx.fill(); } }
 function christmas(t){
@@ -193,7 +287,14 @@ function christmas(t){
           ctx.fillStyle=['#D62D20','#2F8F4E','#2F6FD6','#F2B33D'][HOUSES.indexOf(h)%4]; ctx.fillRect(-6*sc,-6*sc,12*sc,12*sc); ctx.fillStyle='#fff'; ctx.fillRect(-1.5*sc,-6*sc,3*sc,12*sc); ctx.fillRect(-6*sc,-1.5*sc,12*sc,3*sc); ctx.restore(); }
         else sparkle(c.x,c.y-6,0,(dt-1.05)); } });
     for(let k=1;k<12;k++){ ctx.fillStyle=`rgba(255,236,160,${.55*(1-k/12)})`; ctx.beginPath(); ctx.arc(x-dir*(sw*.05+k*10),y+8+Math.sin(t*8+k)*3,2.6-k*.18,0,TAU); ctx.fill(); }
-    sleigh(x,y,sw,dir,Math.sin(u*TAU*1.5)*-.05);
+    if(DRAWN) santaSide(x+sw*.12,y+18,sw/290,t,dir); else sleigh(x,y,sw,dir,Math.sin(u*TAU*1.5)*-.05);
+  } else if(t<LOOP+FIN&&DRAWN){
+    // he turns toward the camera and swoops up past it; the ball leaves his hand and spins into the lens
+    const u=(t-LOOP)/FIN, a=clamp(u/.72,0,1), e=easeIn(a), sc=lerp(.75,5.5,e)*W/390;
+    const x=lerp(W*.5,W*.5,a), y=lerp(H*.62,H*1.05,e)+(1-a)*0;
+    if(u<.72){ for(let k=1;k<14;k++){ ctx.fillStyle=`rgba(255,236,160,${.6*(1-k/14)})`; ctx.beginPath(); ctx.arc(x+Math.sin(k*1.7)*30*sc,y+k*8*sc,(3-k*.15)*sc*.8,0,TAU); ctx.fill(); }
+      santaFront(x,y,sc,t,clamp((u-.15)/.2,0,1),u<.35); }
+    if(u>.35){ const v=(u-.35)/.65, ev=ease(v), sx=x+54*sc, sy=y-160*sc; ball(lerp(sx,W/2,ev),lerp(sy,H*.5,ev),lerp(30*sc,W*.92,easeIn(v)*.7+ev*.3),(1-v)*TAU*1.25-.6*(1-v),v>.35); }
   } else if(t<LOOP+FIN){
     const u=(t-LOOP)/FIN, a=clamp(u/.7,0,1), e=easeIn(a);
     const x=lerp(W*.25,W*.5,ease(a)), y=lerp(H*.42,-H*.3,e), w=lerp(sw,W*3.4,e);
