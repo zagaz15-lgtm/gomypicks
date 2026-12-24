@@ -377,8 +377,8 @@ function renderStand(){
   const S=D.standings; let pod='';
   if(S.length){ const top=S[0][2], bot=S[S.length-1][2];
     const leaders=S.filter(r=>r[2]===top).map(r=>r[1]), losers=S.filter(r=>r[2]===bot).map(r=>r[1]);
-    pod=`<div class="podium"><div class="pod"><div class="lbl">🏆 ${D.archived?seasonName(D.season)+' Champion':'Current #1'}</div>${cupSVG()}<div class="nm">${esc(leaders.join(' & '))}</div><div class="pts">${top} pts</div></div>
-      <div class="pod last"><div class="lbl">Last place</div>${loserSVG()}<div class="nm">${esc(losers.join(' & '))}</div><div class="pts">${bot} pts</div></div></div>`; }
+    pod=`<div class="podium"><div class="pod win"><div class="lbl">🏆 ${D.archived?seasonName(D.season)+' Champion':'Current #1'}</div>${cupSVG()}<div class="nm">${esc(leaders.join(' & '))}</div><div class="pts">${top} <small>pts</small></div><div class="psub">${podSub(S[0],'win')}</div></div>
+      <div class="pod last"><div class="lbl">Last place</div>${loserSVG()}<div class="nm">${esc(losers.join(' & '))}</div><div class="pts">${bot} <small>pts</small></div><div class="psub">${podSub(S[S.length-1],'lose',top)}</div></div></div>`; }
   return grpBar()+pod+`<div class="card standtbl" style="margin-bottom:0"><table><thead><tr><th>#</th><th class="l">Name</th><th>Pts</th><th>Behind</th><th>Wks Won</th><th>Won/Lost</th><th>Total shots</th><th title="Missed-push shots">🥃</th><th title="Toilet shots (missed picks)">🚽</th><th title="Hind Tit Club entries — one shot each">HTC</th></tr></thead><tbody>`+
     D.standings.map(r=>`<tr class="${r[3]===0?'top':''}"><td>${r[0]}</td><td class="l">${esc(r[1])}</td><td><b>${r[2]}</b></td><td>${r[3]===0?'—':'−'+Math.abs(r[3])}</td><td>${r[4]}</td><td>${money(r[5])}</td><td><b>${(()=>{const t=(Number(r[6])||0)+toiletWeeks(r[1]).length+(Number(r[7])||0);return t?t:'';})()}</b></td><td>${r[6]?r[6]:''}</td><td>${(()=>{const t=toiletWeeks(r[1]).length;return t?t:'';})()}</td><td>${r[7]?r[7]:''}</td></tr>`).join('')+
     `</tbody></table><div class="foot" style="margin:10px 8px 14px">1 point per correct pick, 2 for a correct push · Week winner +$85, others −$5 · Correct push +$85, missed push −$5 (and a shot 🥃) · HTC entry −$5 (and a shot) · Missing any pick in a week = one toilet shot 🚽 · Total shots = 🥃 + 🚽 + HTC</div></div>`;
@@ -1630,3 +1630,113 @@ function renderPastHome(){
       <div><span class="muted">Biggest loser</span><b>${esc(poor[1])}</b><span class="dn">${money(poor[5])}</span></div>
       <div><span class="muted">Last place</span><b>${esc(last[1])}</b><span>${last[2]} pts</span></div></div>
     <div class="pastnav"><button onclick="tab('stand')">Final standings</button><button onclick="tab('week')">Week by week</button><button onclick="tab('push')">Pushes</button><button onclick="tab('htc')">HTC</button></div>`; }
+
+
+/* =====================================================================================
+   MODERN REDESIGN (dev) — Home hero, More screen, team-color accents
+   ===================================================================================== */
+const $money=v=>{ v=Number(v)||0; return (v>0?'+$':v<0?'−$':'$')+Math.abs(v).toLocaleString(); };
+function podSub(r,kind,top){ if(!r) return '';
+  return kind==='win'?`${r[4]} week${Number(r[4])===1?'':'s'} won · ${$money(r[5])}`:`${top-Number(r[2])} back · holding the stein`; }
+
+/* ---- team-color accents: each phone picks a team; the app takes the team color that stands out best ---- */
+function hexRgb(h){ h=String(h||'').replace('#',''); if(h.length===3) h=h.split('').map(c=>c+c).join(''); const n=parseInt(h,16); return isNaN(n)?null:[n>>16&255,n>>8&255,n&255]; }
+function rgbHex(c){ return '#'+c.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join(''); }
+function lum(c){ const f=v=>{ v/=255; return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4); }; return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2]); }
+function contrast(a,b){ const x=lum(a), y=lum(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); }
+function mix(c,t,k){ return c.map((v,i)=>v+(t[i]-v)*k); }
+function chroma(c){ return Math.max(...c)-Math.min(...c); }
+function isDark(){ return getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase()==='#0a0f1a'; }
+let MYTEAM=null; try{ MYTEAM=localStorage.getItem('gmpTeam'); }catch(e){}
+function applyAccent(){
+  const r=document.documentElement.style;
+  if(!MYTEAM||!D||!D.colors||!D.colors[MYTEAM]){ ['--accent','--accentInk','--navy','--onAccent'].forEach(k=>r.removeProperty(k)); return; }
+  const dark=isDark(), bg=dark?[10,15,26]:[244,246,250];
+  const cands=[D.colors[MYTEAM],(D.colors2||{})[MYTEAM]].map(hexRgb).filter(Boolean);
+  // the color that pops: enough chroma and the most contrast with the background (white/black/grey count less)
+  // the team's main color, unless it nearly disappears on this background (navy on night) or is grey/white/black
+  const ok=c=>contrast(c,bg)>=1.7&&chroma(c)>=40;
+  let best=cands.find(ok)||cands.slice().sort((a,b)=>contrast(b,bg)-contrast(a,bg))[0];
+  let fill=best; for(let k=0;k<12&&contrast(fill,bg)<3;k++) fill=mix(fill,dark?[255,255,255]:[0,0,0],.12);   // buttons, bars
+  let ink=fill;  for(let k=0;k<16&&contrast(ink,dark?[18,26,42]:[255,255,255])<4.5;k++) ink=mix(ink,dark?[255,255,255]:[0,0,0],.1);   // text
+  const on=contrast(fill,[255,255,255])>=contrast(fill,[10,15,26])?'#FFFFFF':'#0A0F1A';
+  r.setProperty('--accent',rgbHex(fill)); r.setProperty('--accentInk',rgbHex(ink)); r.setProperty('--navy',rgbHex(ink)); r.setProperty('--onAccent',on);
+}
+(function(){ const _at=applyTheme; applyTheme=function(){ _at.apply(this,arguments); setTimeout(applyAccent,0); }; })();
+try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>setTimeout(applyAccent,0)); }catch(e){}
+function setTeam(t){ MYTEAM=t||null; try{ t?localStorage.setItem('gmpTeam',t):localStorage.removeItem('gmpTeam'); }catch(e){} applyAccent(); render(); if(document.getElementById('moremodal')&&!document.getElementById('moremodal').classList.contains('hidden')) drawMore(); }
+
+/* ---- Home hero: picks countdown, make-picks button, your season, season leader ---- */
+function homeHero(){
+  if(!D||D.archived) return '';
+  const auto=autoHomeWeek(); if(HOMEW!=null&&HOMEW!==auto) return '';
+  const w=pickWeek(), gs=D.games.filter(g=>g.week===w), sched=HS[w];
+  if(!sched) loadSchedule(w);
+  if(ME&&MYPIN&&SELWK!==w) loadMine(w);
+  const now=Date.now(), kicks=(Array.isArray(sched)?sched:[]).map(e=>new Date(e.date).getTime()).filter(t=>t>now).sort((a,b)=>a-b);
+  const next=kicks[0]||null, picked=ME&&SELWK===w&&MYLOADED?Object.keys(ORIG||{}).filter(k=>ORIG[k]).length:null;
+  const first=((D.bookies||[]).find(b=>b.name===ME)||{}).first||ME;
+  const day=next?new Date(next).toLocaleDateString([], {weekday:'long'}):'';
+  const S=D.standings||[], me=S.find(r=>r[1]===ME), lead=S[0];
+  let h=`<div class="hero"><div class="hhi">Week ${w}${bookieName(w)?' · Bookie: '+esc(bookieName(w)):''}</div>
+    <h2 class="hh1">${ME?'Hey '+esc(first)+', ':''}${next?'picks lock '+esc(day):'this week’s games are underway'}</h2>`;
+  if(next) h+=`<div class="hcard"><div class="hrow"><span class="hlbl">Next pick locks in</span>${picked!=null?`<span class="hprog">${picked} of ${gs.length} picked</span>`:''}</div>
+      <div class="hcd" data-lock="${next}">${lockTiles(next-now)}</div>
+      <button class="hcta" onclick="tab('pick')">${ME?(picked===gs.length?'Review my picks':'Make my picks'):'Sign in to pick'} <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`;
+  if(me){ const rank=me[0], sfx=n=>n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th';
+    h+=`<div class="hstats"><div><span>Rank</span><b>${rank}${sfx(rank)}</b><i>of ${S.length}</i></div><div><span>Points</span><b>${me[2]}</b><i>${me[3]?Math.abs(me[3])+' back':'leading'}</i></div><div><span>Won/Lost</span><b>${$money(me[5])}</b><i>${Number(me[5])>0?'up':Number(me[5])<0?'down':'even'}</i></div></div>`; }
+  if(lead) h+=`<div class="hlead"><span class="hcup">${cupSVG()}</span><div><span>Season leader</span><b>${esc(lead[1])} · ${lead[2]} pts</b></div><em>${$money(lead[5])}</em></div>`;
+  return h+'</div>';
+}
+function lockTiles(ms){ ms=Math.max(0,ms); const d=Math.floor(ms/864e5), hh=Math.floor(ms/36e5)%24, mm=Math.floor(ms/6e4)%60, ss=Math.floor(ms/1e3)%60, p=n=>String(n).padStart(2,'0');
+  const t=d>0?[[d,'days'],[hh,'hours'],[mm,'min']]:[[hh,'hours'],[mm,'min'],[ss,'sec']];
+  return t.map(([v,l])=>`<div><b>${p(v)}</b><span>${l}</span></div>`).join(''); }
+setInterval(()=>{ document.querySelectorAll('.hcd[data-lock]').forEach(el=>{ const ms=Number(el.dataset.lock)-Date.now(); if(ms<=0){ if(TAB==='home') render(); } else el.innerHTML=lockTiles(ms); }); },1000);
+(function(){ const _rh=renderHome; renderHome=function(){ return homeHero()+_rh.apply(this,arguments); }; })();
+
+/* ---- More screen (replaces the ☰ dropdown) ---- */
+const MI={board:'<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>',
+  push:'<path d="M7 7h10v10H7z"/><path d="M4 12h3M17 12h3"/>',htc:'<path d="M12 3v18M5 8l7-5 7 5"/><circle cx="12" cy="15" r="3"/>',
+  bets:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',cmp:'<path d="M12 3v18M5 7l-3 6h6zM19 7l-3 6h6z"/><path d="M5 7h14"/>',
+  ff:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 4a3 3 0 0 1 0 6M21 20a6 6 0 0 0-4-5.7"/>',
+  past:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',team:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>'};
+function moreRow(k,label,sub,act,right){ return `<button class="mrow" onclick="${act}"><span class="mic"><svg viewBox="0 0 24 24" aria-hidden="true">${MI[k]}</svg></span><span class="mtx"><b>${label}</b><i>${sub}</i></span>${right||''}<svg class="mchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`; }
+function openMore(){
+  let el=document.getElementById('moremodal');
+  if(!el){ el=document.createElement('div'); el.id='moremodal'; el.className='modal hidden';
+    el.innerHTML='<div class="sheetm"><div class="mhead"><button onclick="closeMore()">✕ Close</button><b>More</b><span style="width:60px"></span></div><div class="mbody" id="morebody"></div></div>';
+    el.addEventListener('click',e=>{ if(e.target===el) closeMore(); }); document.body.appendChild(el); }
+  el.classList.remove('hidden'); document.body.style.overflow='hidden'; drawMore(); }
+function closeMore(){ const el=document.getElementById('moremodal'); if(el) el.classList.add('hidden'); document.body.style.overflow=''; }
+function drawMore(){
+  const el=document.getElementById('morebody'); if(!el||!D) return;
+  const b=(D.bookies||[]).find(x=>x.name===ME), full=b?((b.first||ME)+' '+(b.last||'')).trim():ME;
+  const unseen=(D.boardLatest||'')&&(D.boardLatest>boardSeen());
+  const go=(fn)=>`closeMore();${fn}`;
+  let h=`<div class="macct">${ME?`<span class="mav">${esc(String(ME)[0]||'?')}</span><div><b>${esc(full)}</b><i>${isGuest(ME)?'Friends &amp; Family guest':'Member'}${b&&b.week?' · Bookie Week '+b.week:''}</i></div><button onclick="closeMore();signOut()">Sign out</button>`
+      :`<span class="mav">?</span><div><b>Not signed in</b><i>Sign in to make picks and post</i></div><button onclick="closeMore();openSignin()">Sign in</button>`}</div>
+    <div class="mlab">League</div><div class="mlist">`+
+    moreRow('board','Message board','Week threads, sheets and posts',go('openBoard()'),unseen?'<span class="mbadge">New</span>':'')+
+    moreRow('push','Pushes','Correct pushes +$85 · missed −$5',go("tab('push')"))+
+    moreRow('htc','Hind Tit Club','3 points or fewer in a week',go("tab('htc')"))+
+    moreRow('bets','Side Bets','Where everyone stands right now',go('openSideBets()'))+
+    moreRow('cmp','Compare picks','See who you can gain on this week',go('openCompare()'))+
+    (typeof openGuests==='function'&&ME&&!isGuest(ME)?moreRow('ff','Friends &amp; Family','Guests and requests',go('openGuests()')):'')+
+    (D.seasons&&D.seasons.length>1?moreRow('past','Past seasons','Look back at a finished season',go('openSeasons()')):'')+
+    moreRow('team','Team colors',MYTEAM?esc(MYTEAM)+' colors on this phone':'Use your team’s colors in the app','drawTeams()',MYTEAM&&D.logos[MYTEAM]?`<img class="mteam" src="${D.logos[MYTEAM]}" alt="">`:'')+
+    `</div><div class="mlab">Appearance</div><div class="seg mseg2">${[['auto','Auto'],['light','Day'],['dark','Night']].map(([k,l])=>`<button class="${THEME===k?'on':''}" onclick="setTheme('${k}');drawMore()">${l}</button>`).join('')}</div>
+    <button class="mrefresh" onclick="closeMore();quietRefresh(true)">↻ Refresh scores</button>
+    <div class="mlab">Coming soon</div><div class="msoon"><span>League info</span><span>Hall of Champions</span><span>By-Laws</span></div>`;
+  el.innerHTML=h; }
+function drawTeams(){
+  const el=document.getElementById('morebody'); if(!el||!D) return;
+  const teams=Object.keys(D.colors||{}).sort((a,b)=>a.localeCompare(b));
+  el.innerHTML=`<button class="mback" onclick="drawMore()">‹ More</button><h3 style="margin:6px 4px 2px">Team colors</h3>
+    <div class="muted" style="font-size:13px;margin:0 4px 12px">Pick your team and the app takes on its colors on this phone. Everyone can choose their own.</div>
+    <div class="tgrid"><button class="tpick${!MYTEAM?' on':''}" onclick="setTeam(null);drawTeams()"><span class="tsw" style="background:#FB6A2B"></span><b>Go My Picks orange</b></button>`+
+    teams.map(t=>`<button class="tpick${MYTEAM===t?' on':''}" onclick="setTeam('${esc(t).replace(/'/g,"\\'")}');drawTeams()">${D.logos[t]?`<img src="${D.logos[t]}" alt="">`:''}<span class="tsw" style="background:${esc(D.colors[t])}"></span><span class="tsw" style="background:${esc((D.colors2||{})[t]||D.colors[t])}"></span><b>${esc(t)}</b></button>`).join('')+'</div>'; }
+// the ☰ button and a new More tab open the More screen; Pushes and HTC move into it
+toggleMenu=function(force){ if(force===false){ const m=document.getElementById('menu'); if(m) m.hidden=true; return; } openMore(); };
+(function(){ const tabs=document.querySelector('header .tabs'); if(!tabs||document.getElementById('tMore')) return;
+  const b=document.createElement('button'); b.id='tMore'; b.textContent='More'; b.onclick=openMore; tabs.appendChild(b); })();
+(function(){ const _ld=load_; load_=function(j){ _ld.apply(this,arguments); applyAccent(); }; })();
