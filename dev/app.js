@@ -1646,21 +1646,35 @@ function lum(c){ const f=v=>{ v/=255; return v<=.03928?v/12.92:Math.pow((v+.055)
 function contrast(a,b){ const x=lum(a), y=lum(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); }
 function mix(c,t,k){ return c.map((v,i)=>v+(t[i]-v)*k); }
 function chroma(c){ return Math.max(...c)-Math.min(...c); }
-function isDark(){ return getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase()==='#0a0f1a'; }
+function isDark(){ return THEME==='dark'||(THEME!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches); }
 let MYTEAM=null; try{ MYTEAM=localStorage.getItem('gmpTeam'); }catch(e){}
 function applyAccent(){
   const r=document.documentElement.style;
-  if(!MYTEAM||!D||!D.colors||!D.colors[MYTEAM]){ ['--accent','--accentInk','--navy','--onAccent'].forEach(k=>r.removeProperty(k)); return; }
+  const TV=['--accent','--accentInk','--navy','--onAccent','--bg','--head','--line','--card','--chip','--band','--bandAlt','--thead','--stripeA','--stripeB'];
+  if(!MYTEAM||!D||!D.colors||!D.colors[MYTEAM]){ TV.forEach(k=>r.removeProperty(k)); document.documentElement.classList.remove('teamed'); return; }
   const dark=isDark(), bg=dark?[10,15,26]:[244,246,250];
   const cands=[D.colors[MYTEAM],(D.colors2||{})[MYTEAM]].map(hexRgb).filter(Boolean);
   // the color that pops: enough chroma and the most contrast with the background (white/black/grey count less)
   // the team's main color, unless it nearly disappears on this background (navy on night) or is grey/white/black
-  const ok=c=>contrast(c,bg)>=1.7&&chroma(c)>=40;
-  let best=cands.find(ok)||cands.slice().sort((a,b)=>contrast(b,bg)-contrast(a,bg))[0];
+  // lead with the team's more vivid color (Broncos orange, Seahawks green, Packers gold); the darker one becomes the header band
+  const vivid=c=>chroma(c)+.5*Math.max(...c);
+  let best=cands.slice().sort((a,b)=>vivid(b)-vivid(a))[0];
   let fill=best; for(let k=0;k<12&&contrast(fill,bg)<3;k++) fill=mix(fill,dark?[255,255,255]:[0,0,0],.12);   // buttons, bars
   let ink=fill;  for(let k=0;k<16&&contrast(ink,dark?[18,26,42]:[255,255,255])<4.5;k++) ink=mix(ink,dark?[255,255,255]:[0,0,0],.1);   // text
   const on=contrast(fill,[255,255,255])>=contrast(fill,[10,15,26])?'#FFFFFF':'#0A0F1A';
   r.setProperty('--accent',rgbHex(fill)); r.setProperty('--accentInk',rgbHex(ink)); r.setProperty('--navy',rgbHex(ink)); r.setProperty('--onAccent',on);
+  // team look: a light (or dark) wash of the team color everywhere, and the team's deep color as the Home header band
+  const deep=cands.slice().sort((a,b)=>lum(a)-lum(b))[0], bright=best;
+  const W=[255,255,255], K=[10,15,26];
+  let band=deep; if(dark&&contrast(band,K)<1.35) band=mix(bright,[0,0,0],.55);     // navy on night: use a dark shade of the bright color
+  if(contrast(band,W)<4.5) band=mix(band,[0,0,0],.35);                               // white text must read on the band
+  if(dark){ r.setProperty('--bg',rgbHex(mix(K,bright,.06))); r.setProperty('--head',rgbHex(mix(K,bright,.06))); r.setProperty('--card',rgbHex(mix([18,26,42],bright,.07)));
+            r.setProperty('--line',rgbHex(mix([30,39,56],bright,.18))); r.setProperty('--chip',rgbHex(mix([27,36,54],bright,.10))); }
+  else    { r.setProperty('--bg',rgbHex(mix(W,bright,.07))); r.setProperty('--head',rgbHex(mix(W,bright,.07))); r.setProperty('--line',rgbHex(mix(W,bright,.22)));
+            r.setProperty('--chip',rgbHex(mix(W,bright,.12))); let th=deep; for(let k=0;k<10&&contrast(th,mix(W,bright,.07))<7;k++) th=mix(th,[0,0,0],.15); r.setProperty('--thead',rgbHex(th)); }
+  r.setProperty('--band',rgbHex(band)); r.setProperty('--bandAlt',rgbHex(mix(band,bright,.25)));
+  r.setProperty('--stripeA',rgbHex(bright)); r.setProperty('--stripeB',rgbHex(deep));
+  document.documentElement.classList.add('teamed');
 }
 (function(){ const _at=applyTheme; applyTheme=function(){ _at.apply(this,arguments); setTimeout(applyAccent,0); }; })();
 try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>setTimeout(applyAccent,0)); }catch(e){}
@@ -1678,11 +1692,12 @@ function homeHero(){
   const first=((D.bookies||[]).find(b=>b.name===ME)||{}).first||ME;
   const day=next?new Date(next).toLocaleDateString([], {weekday:'long'}):'';
   const S=D.standings||[], me=S.find(r=>r[1]===ME), lead=S[0];
-  let h=`<div class="hero"><div class="hhi">Week ${w}${bookieName(w)?' · Bookie: '+esc(bookieName(w)):''}</div>
+  let h=`<div class="hero"><div class="hband"><div class="hhi">Week ${w}${bookieName(w)?' · Bookie: '+esc(bookieName(w)):''}</div>
     <h2 class="hh1">${ME?'Hey '+esc(first)+', ':''}${next?'picks lock '+esc(day):'this week’s games are underway'}</h2>`;
   if(next) h+=`<div class="hcard"><div class="hrow"><span class="hlbl">Next pick locks in</span>${picked!=null?`<span class="hprog">${picked} of ${gs.length} picked</span>`:''}</div>
       <div class="hcd" data-lock="${next}">${lockTiles(next-now)}</div>
       <button class="hcta" onclick="tab('pick')">${ME?(picked===gs.length?'Review my picks':'Make my picks'):'Sign in to pick'} <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`;
+  h+='</div>';                                              // end of the band (team header on Home)
   if(me){ const rank=me[0], sfx=n=>n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th';
     h+=`<div class="hstats"><div><span>Rank</span><b>${rank}${sfx(rank)}</b><i>of ${S.length}</i></div><div><span>Points</span><b>${me[2]}</b><i>${me[3]?Math.abs(me[3])+' back':'leading'}</i></div><div><span>Won/Lost</span><b>${$money(me[5])}</b><i>${Number(me[5])>0?'up':Number(me[5])<0?'down':'even'}</i></div></div>`; }
   if(lead) h+=`<div class="hlead"><span class="hcup">${cupSVG()}</span><div><span>Season leader</span><b>${esc(lead[1])} · ${lead[2]} pts</b></div><em>${$money(lead[5])}</em></div>`;
@@ -1693,6 +1708,8 @@ function lockTiles(ms){ ms=Math.max(0,ms); const d=Math.floor(ms/864e5), hh=Math
   return t.map(([v,l])=>`<div><b>${p(v)}</b><span>${l}</span></div>`).join(''); }
 setInterval(()=>{ document.querySelectorAll('.hcd[data-lock]').forEach(el=>{ const ms=Number(el.dataset.lock)-Date.now(); if(ms<=0){ if(TAB==='home') render(); } else el.innerHTML=lockTiles(ms); }); },1000);
 (function(){ const _rh=renderHome; renderHome=function(){ return homeHero()+_rh.apply(this,arguments); }; })();
+(function(){ const _r=render; render=function(){ const r=_r.apply(this,arguments);
+  document.documentElement.classList.toggle('teamhome',TAB==='home'&&!!document.querySelector('.hero')); return r; }; })();
 
 /* ---- More screen (replaces the ☰ dropdown) ---- */
 const MI={board:'<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>',

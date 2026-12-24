@@ -894,3 +894,23 @@ html.gmpdev header .brand::after{color:var(--onAccent,#0A0F1A)!important}
 /* full-height screens (Standings, Week Sheet, Scores): run the table down to the tab bar, not a double gap above it */
 html.shell #scroller.fill{padding-bottom:0!important}
 html.shell #scroller.fill main{padding-bottom:calc(80px + var(--bpad,0px))!important}
+
+/* ---- team look (dev): B everywhere (team wash + stripe + filled tab), C on Home (team header band) ---- */
+html.teamed header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--stripeA) 0 62%,var(--stripeB) 62% 100%)}
+html.teamed header .tabs button.on{background:var(--accent)!important;color:var(--onAccent,#0A0F1A)!important;border-radius:16px!important}
+html.teamed h2,html.teamed h3,html.teamed .weeknav .t b{color:var(--thead,inherit)}
+html.teamed .card,html.teamed .sec,html.teamed .mini,html.teamed .hstats div,html.teamed .hcard{box-shadow:0 4px 14px rgba(15,23,42,.05)}
+/* C: Home — header and hero sit on the team's deep color */
+html.teamed.teamhome header{background:var(--band)!important;color:#fff!important}
+html.teamed.teamhome header::after{display:none}
+html.teamed.teamhome header .signbtn,html.teamed.teamhome header .hrefresh,html.teamed.teamhome header .menubtn{background:rgba(255,255,255,.14)!important;border-color:rgba(255,255,255,.22)!important;color:#fff!important}
+html.teamed.teamhome header .menubtn span{background:#fff!important}
+html.teamed .hband{background:var(--band);color:#fff;margin:-12px -12px 0;padding:6px 16px 20px;border-radius:0 0 28px 28px;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:12px}
+html.teamed .hband::before{content:"";position:absolute;right:-70px;top:-70px;width:230px;height:230px;border-radius:50%;background:var(--accent);opacity:.2;pointer-events:none}
+html.teamed .hband>*{position:relative}
+html.teamed .hband .hhi{color:rgba(255,255,255,.78)}
+html.teamed .hband .hh1{color:#fff}
+html.teamed .hband .hcard{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.2);box-shadow:none}
+html.teamed .hband .hlbl{color:rgba(255,255,255,.8)}html.teamed .hband .hprog{color:#fff}
+html.teamed .hband .hcd div{background:rgba(255,255,255,.14)}html.teamed .hband .hcd b{color:#fff}html.teamed .hband .hcd span{color:rgba(255,255,255,.72)}
+.hband{display:flex;flex-direction:column;gap:12px}
