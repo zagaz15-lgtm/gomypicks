@@ -26,7 +26,7 @@ function orderChip(){ return `<label class="grpsel"><select aria-label="Game ord
 function sheetIdx(g){ return g.sheetNo!=null&&!isNaN(g.sheetNo)?g.sheetNo:1000+D.games.indexOf(g); }
 function kickOf(g){ const ev=(Array.isArray(HS[g.week])?HS[g.week]:[]).find(e=>e.espnHome===g.espnHome); return ev&&ev.date?new Date(ev.date).getTime():null; }
 function orderGames(gs){
-  if(GORDER!=='live') return gs.slice().sort((a,b)=>sheetIdx(a)-sheetIdx(b));
+  if(GORDER!=='live'||(D&&D.archived)) return gs.slice().sort((a,b)=>sheetIdx(a)-sheetIdx(b));
   const w=gs.length?gs[0].week:null; if(w!=null&&!HS[w]) loadSchedule(w);
   const row=g=>D.games.indexOf(g);   // Games tab rows are in NFL schedule order — used until ESPN kickoff times arrive
   return gs.slice().sort((a,b)=>{ const ka=kickOf(a), kb=kickOf(b); return (ka==null||kb==null)?row(a)-row(b):(ka-kb)||(row(a)-row(b)); });
@@ -58,9 +58,10 @@ function load_(json){
   });
   D.weeks=[...new Set(D.games.map(g=>g.week))].sort((a,b)=>a-b);
   setTimeout(updateBoardDot,0); setTimeout(updateSignBtn,0);
-  if(WEEK==null||WEEKAUTO) WEEK=autoHomeWeek();     // same timing as Home: a finished week stays up until Wednesday
+  if(D.archived){ WEEK=D.weeks[D.weeks.length-1]||1; WEEKAUTO=false; }   // a past season opens on its last week
+  else if(WEEK==null||WEEKAUTO) WEEK=autoHomeWeek();     // same timing as Home: a finished week stays up until Wednesday
   render();
-  addGuestMenu(); addSideBetMenu(); addCompareMenu();
+  addGuestMenu(); addSideBetMenu(); addCompareMenu(); addSeasonMenu();
   if(!window.__gmpReady){ window.__gmpReady=true;     // first load: tell the front door (ends the opening animation), then warm up the other screens
     try{ if(window.top!==window) window.top.postMessage({pickemReady:1},'*'); }catch(e){}
     setTimeout(prefetch,800); }
@@ -100,7 +101,7 @@ function setGroup(g){ GRP=g; GSEL=new Set(); render(); }
 function people(){ const g=grp(); return g==='guests'?gNames():g==='all'?D.players.concat(gNames()):D.players; }
 function grpChip(){ if(!hasGuests()) return ''; const g=grp();
   return `<label class="grpsel${g!=='league'?' on':''}"><span class="sr">Show</span><select aria-label="Show" onchange="setGroup(this.value)">${[['league','League'],['guests','Friends & Family'],['all','Everyone']].map(([k,l])=>`<option value="${k}"${g===k?' selected':''}>${l}</option>`).join('')}</select></label>`; }
-function grpBar(){ const c=grpChip(); return c?`<div class="grpbar">${c}</div>`:''; }    // own row (Standings, Pushes, HTC)
+function grpBar(){ const c=grpChip(), y=seasonChip(); return c||y?`<div class="grpbar">${y}${c}</div>`:''; }    // own row (Standings, Pushes, HTC)
 function gtag(n){ return isGuest(n)?' <span class="gtag" title="Friends & Family guest">F&amp;F</span>':''; }
 function played(n,w){ return D.picks.some(p=>p[0]===w&&p[1]===n); }
 const GWK={};                                            // per-render cache of guest week results
@@ -136,7 +137,7 @@ function render(){
   if(GFULL&&!(TAB==='week'&&VIEW==='grid')){ GFULL=false; document.documentElement.classList.remove('gfull'); }
   const app=document.getElementById('app'); if(!D) return;
   document.getElementById('scroller').classList.toggle('fill',TAB==='stand'||(TAB==='week'&&(VIEW==='grid'||VIEW==='board')));
-  app.innerHTML = TAB==='home'?renderHome():TAB==='pick'?renderPick():TAB==='week'?renderWeek():TAB==='stand'?renderStand():TAB==='push'?renderPush():renderHtc();
+  app.innerHTML = seasonBanner()+(TAB==='home'?(D.archived?renderPastHome():renderHome()):TAB==='pick'?(D.archived?renderPastPick():renderPick()):TAB==='week'?renderWeek():TAB==='stand'?renderStand():TAB==='push'?renderPush():renderHtc());
   layout();
 }
 function renderWeek(){
@@ -375,7 +376,7 @@ function renderStand(){
   const S=D.standings; let pod='';
   if(S.length){ const top=S[0][2], bot=S[S.length-1][2];
     const leaders=S.filter(r=>r[2]===top).map(r=>r[1]), losers=S.filter(r=>r[2]===bot).map(r=>r[1]);
-    pod=`<div class="podium"><div class="pod"><div class="lbl">🏆 Current #1</div>${cupSVG()}<div class="nm">${esc(leaders.join(' & '))}</div><div class="pts">${top} pts</div></div>
+    pod=`<div class="podium"><div class="pod"><div class="lbl">🏆 ${D.archived?seasonName(D.season)+' Champion':'Current #1'}</div>${cupSVG()}<div class="nm">${esc(leaders.join(' & '))}</div><div class="pts">${top} pts</div></div>
       <div class="pod last"><div class="lbl">Last place</div>${loserSVG()}<div class="nm">${esc(losers.join(' & '))}</div><div class="pts">${bot} pts</div></div></div>`; }
   return grpBar()+pod+`<div class="card standtbl" style="margin-bottom:0"><table><thead><tr><th>#</th><th class="l">Name</th><th>Pts</th><th>Behind</th><th>Wks Won</th><th>Won/Lost</th><th>Total shots</th><th title="Missed-push shots">🥃</th><th title="Toilet shots (missed picks)">🚽</th><th title="Hind Tit Club entries — one shot each">HTC</th></tr></thead><tbody>`+
     D.standings.map(r=>`<tr class="${r[3]===0?'top':''}"><td>${r[0]}</td><td class="l">${esc(r[1])}</td><td><b>${r[2]}</b></td><td>${r[3]===0?'—':'−'+Math.abs(r[3])}</td><td>${r[4]}</td><td>${money(r[5])}</td><td><b>${(()=>{const t=(Number(r[6])||0)+toiletWeeks(r[1]).length+(Number(r[7])||0);return t?t:'';})()}</b></td><td>${r[6]?r[6]:''}</td><td>${(()=>{const t=toiletWeeks(r[1]).length;return t?t:'';})()}</td><td>${r[7]?r[7]:''}</td></tr>`).join('')+
@@ -388,7 +389,7 @@ function renderStandMixed(){
   const top=rows[0].pts, bot=rows[rows.length-1].pts;
   rows.forEach((r,i)=>{ r.rank=i&&rows[i-1].pts===r.pts?rows[i-1].rank:i+1; r.toil=toiletWeeks(r.n).length; });
   const lead=rows.filter(r=>r.pts===top).map(r=>r.n), last=rows.filter(r=>r.pts===bot).map(r=>r.n);
-  const pod=`<div class="podium"><div class="pod"><div class="lbl">🏆 Current #1</div>${cupSVG()}<div class="nm">${esc(lead.join(' & '))}</div><div class="pts">${top} pts</div></div>
+  const pod=`<div class="podium"><div class="pod"><div class="lbl">🏆 ${D.archived?seasonName(D.season)+' Champion':'Current #1'}</div>${cupSVG()}<div class="nm">${esc(lead.join(' & '))}</div><div class="pts">${top} pts</div></div>
       <div class="pod last"><div class="lbl">Last place</div>${loserSVG()}<div class="nm">${esc(last.join(' & '))}</div><div class="pts">${bot} pts</div></div></div>`;
   return grpBar()+pod+`<div class="card standtbl" style="margin-bottom:0"><table><thead><tr><th>#</th><th class="l">Name</th><th>Pts</th><th>Behind</th><th>Wks Won</th><th>Won/Lost</th><th>Total shots</th><th title="Missed-push shots">🥃</th><th title="Toilet shots (missed picks)">🚽</th><th title="Hind Tit Club entries — one shot each">HTC</th></tr></thead><tbody>`+
     rows.map(r=>{ const tot=r.push+r.toil+r.htc;
@@ -489,7 +490,7 @@ function loadDetail(){
       drawDetail();
       if(GTIMER) clearTimeout(GTIMER); if(GD.state==='in') GTIMER=setTimeout(loadDetail,20000); })
     .withFailureHandler(e=>{ b.textContent='↻'; GD={error:e.message}; drawDetail(); })
-    .getGameDetail(g.week,g.espnHome);
+    .getGameDetail(g.week,g.espnHome,D.archived?D.season:null);
 }
 function toDots(n){n=(n==null||n==='')?null:Number(n); if(n==null) return ''; let s='<span class="to">'; for(let i=0;i<3;i++) s+=`<i class="${i<n?'':'u'}"></i>`; return s+'</span>';}
 
@@ -823,6 +824,7 @@ function overlayLive(w){ const evs=HS[w]; if(!Array.isArray(evs)||!D) return fal
   return ch; }
 function liveWeeks(){ return D?[...new Set(D.games.filter(g=>isStarted(g)&&g.status!=='Final').map(g=>g.week))]:[]; }
 function loadSchedule(w){
+  if(D&&D.archived){ HS[w]=[]; return; }                 // past season: no ESPN schedule (Sheet order only)
   google.script.run.withSuccessHandler(j=>{HS[w]=JSON.parse(j); const ch=overlayLive(w); if(TAB==='home'||TAB==='pick'||(TAB==='week'&&(VIEW==='grid'||GORDER==='live'))||ch) render();})
     .withFailureHandler(e=>{HS[w]={error:e.message}; if(TAB==='home'||TAB==='pick') render();}).getWeekSchedule(w);
 }
@@ -1366,6 +1368,7 @@ setInterval(fixPageShift,3000);
 function anyLive(){ return !!(D&&D.games.some(g=>isStarted(g)&&g.status!=='Final')); }
 let QBUSY=false;
 function quietRefresh(force,done){
+  if(D&&D.archived){ if(done) done(); return; }          // a finished season doesn't change
   if(QBUSY){ if(done) done(); return; } QBUSY=true;
   google.script.run.withSuccessHandler(j=>{ QBUSY=false; const sc=document.getElementById('scroller'), y=sc?sc.scrollTop:0; load(j); if(sc) sc.scrollTop=y; liveWeeks().forEach(w=>loadSchedule(w)); if(done) done(); })
     .withFailureHandler(()=>{ QBUSY=false; if(done) done(); }).refreshAndGet(!!force);
@@ -1392,6 +1395,7 @@ setInterval(()=>{ const ae=document.activeElement, typing=ae&&/INPUT|TEXTAREA|SE
     else el.style.height='0px'; armed=false; });
 })();
 function refresh(){
+  if(D&&D.archived){ setSeason(D.liveSeason); toggleMenu(false); return; }
   const b=document.getElementById('rf'); b.textContent='Refreshing…'; b.disabled=true;
   google.script.run.withSuccessHandler(j=>{b.textContent='↻ Refresh scores';b.disabled=false;HS={};load(j);toggleMenu(false);})
     .withFailureHandler(e=>{b.textContent='↻ Refresh scores';b.disabled=false;alert('Refresh failed: '+e.message);}).refreshAndGet();
@@ -1464,6 +1468,7 @@ function addSideBetMenu(){ const m=document.getElementById('menu'); if(!m||docum
   b.onclick=()=>{ toggleMenu(false); openSideBets(); };
   const g=document.getElementById('gmenu'), sep=m.querySelector('.msep'); m.insertBefore(b,g?g.nextSibling:(sep||null)); }
 function openSideBets(){
+  if(D&&D.archived) SBSEASON=String(D.season);
   let el=document.getElementById('sbmodal');
   if(!el){ el=document.createElement('div'); el.id='sbmodal'; el.className='modal hidden';
     el.innerHTML='<div class="sheetm"><div class="mhead"><button onclick="closeSideBets()">✕ Close</button><b>Side Bets</b><span style="width:60px"></span></div><div class="mbody" id="sbbody"></div></div>';
@@ -1580,3 +1585,47 @@ function drawCompare(){
       return `<tr><td class="gm">${tm(g.away)}${tm(g.home)}<div class="muted">${fin(g)?(g.winner==='Push'?'Push':'Final · '+ab(g.winner)+' covered'):isLive(g.status)?`<span class="moved">${esc(g.status)}</span>${lr==='Push'?' · even vs spread':''}`:'Not started'}</div></td>${sel.map(n=>cell(g,n)).join('')}</tr>`; }).join('')}</tbody></table></div>`
       :`<div class="muted">They picked every visible game the same way.</div>`}</div>`;
   el.innerHTML=h; }
+
+/* ---------- Seasons: look back at a finished season (read-only), from its saved workbook ---------- */
+const seasonName=s=>s+'-'+String(Number(s)+1).slice(2);
+function seasonChip(){ if(!D||!D.seasons||D.seasons.length<2) return '';
+  return `<label class="grpsel${D.archived?' on':''}"><select aria-label="Season" onchange="setSeason(this.value)">${D.seasons.map(s=>`<option value="${s}"${s===D.season?' selected':''}>${seasonName(s)}${s===D.liveSeason?'':' season'}</option>`).join('')}</select></label>`; }
+let SEASONBUSY=false;
+function setSeason(s){ s=Number(s); if(!D||SEASONBUSY||s===D.season) return; SEASONBUSY=true;
+  const app=document.getElementById('app'); if(app) app.innerHTML=`<div class="loading">Loading the ${seasonName(s)} season…</div>`;
+  const back=()=>{ SEASONBUSY=false; };
+  google.script.run.withSuccessHandler(j=>{ back(); HS={}; GSEL=new Set(); SBSEASON=null; load(j); if(!D.archived){ WEEKAUTO=true; WEEK=autoHomeWeek(); render(); } })
+    .withFailureHandler(e=>{ back(); alert('Couldn’t load that season: '+e.message); render(); })
+    .getAppData(s===D.liveSeason?null:s); }
+function seasonBanner(){ if(!D||!D.archived) return '';
+  return `<div class="pastbar"><span>📅 Looking back at <b>${seasonName(D.season)}</b> · final results, read only</span><button onclick="setSeason(${D.liveSeason})">Back to ${seasonName(D.liveSeason)}</button></div>`; }
+function addSeasonMenu(){ const m=document.getElementById('menu'); if(!m) return; let b=document.getElementById('seasmenu');
+  if(!D||!D.seasons||D.seasons.length<2){ if(b) b.remove(); return; }
+  if(!b){ b=document.createElement('button'); b.className='mitem'; b.id='seasmenu'; b.onclick=()=>{ toggleMenu(false); openSeasons(); };
+    const sep=m.querySelector('.msep'); m.insertBefore(b,sep||null); }
+  b.textContent='📅 Past seasons'; }
+function openSeasons(){
+  let el=document.getElementById('seasmodal');
+  if(!el){ el=document.createElement('div'); el.id='seasmodal'; el.className='modal hidden';
+    el.innerHTML='<div class="sheetm"><div class="mhead"><button onclick="closeSeasons()">✕ Close</button><b>Seasons</b><span style="width:60px"></span></div><div class="mbody" id="seasbody"></div></div>';
+    el.addEventListener('click',e=>{ if(e.target===el) closeSeasons(); }); document.body.appendChild(el); }
+  document.getElementById('seasbody').innerHTML=`<div class="muted" style="font-size:13px;margin:0 0 10px">Look back at a finished season: standings, every week's picks, pushes, HTC and money, as it ended.</div>`+
+    D.seasons.map(s=>`<button class="seasbtn${s===D.season?' on':''}" onclick="closeSeasons();setSeason(${s})"><b>${seasonName(s)}</b><span>${s===D.liveSeason?'This season':'Final results'}</span></button>`).join('');
+  el.classList.remove('hidden'); document.body.style.overflow='hidden'; }
+function closeSeasons(){ const el=document.getElementById('seasmodal'); if(el) el.classList.add('hidden'); document.body.style.overflow=''; }
+function renderPastPick(){ return `<div class="sec" style="text-align:center"><h3>${seasonName(D.season)} is over</h3><div class="muted" style="font-size:13px;margin-bottom:10px">Picks are only made in the current season.</div><button class="cmpbtn" onclick="setSeason(${D.liveSeason})">Go to ${seasonName(D.liveSeason)}</button></div>`; }
+// Home for a past season: champion, podium, money and weeks won, from the season's final standings
+function renderPastHome(){
+  const S=(D.standings||[]).slice().sort((a,b)=>a[0]-b[0]); if(!S.length) return '<div class="sec muted">No standings saved for this season.</div>';
+  const top=S[0][2], champs=S.filter(r=>r[2]===top).map(r=>r[1]);
+  const by=(i,dir)=>S.slice().sort((a,b)=>dir*(Number(b[i])-Number(a[i])))[0];
+  const rich=by(5,1), poor=by(5,-1), wk=by(4,1), last=S[S.length-1];
+  const money=v=>(v>0?'+$':v<0?'−$':'$')+Math.abs(Number(v)||0);
+  return `<div class="wkwin"><div class="wkwl">${seasonName(D.season)} Champion</div><div class="wkwn">${esc(champs.join(' & '))}</div><div class="muted" style="margin-top:4px">${top} points</div></div>
+    <div class="sec"><div class="cmphd">Final top 5</div>${S.slice(0,5).map(r=>`<div class="pastrow"><span class="pr">${r[0]}</span><b>${esc(r[1])}</b><span>${r[2]} pts</span><span class="${Number(r[5])>0?'up':Number(r[5])<0?'dn':''}">${money(r[5])}</span></div>`).join('')}</div>
+    <div class="sec pastfacts">
+      <div><span class="muted">Biggest winner</span><b>${esc(rich[1])}</b><span class="up">${money(rich[5])}</span></div>
+      <div><span class="muted">Most weeks won</span><b>${esc(wk[1])}</b><span>${wk[4]} week${Number(wk[4])===1?'':'s'}</span></div>
+      <div><span class="muted">Biggest loser</span><b>${esc(poor[1])}</b><span class="dn">${money(poor[5])}</span></div>
+      <div><span class="muted">Last place</span><b>${esc(last[1])}</b><span>${last[2]} pts</span></div></div>
+    <div class="pastnav"><button onclick="tab('stand')">Final standings</button><button onclick="tab('week')">Week by week</button><button onclick="tab('push')">Pushes</button><button onclick="tab('htc')">HTC</button></div>`; }
