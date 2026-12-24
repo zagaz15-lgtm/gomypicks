@@ -1774,3 +1774,134 @@ function loadPrefs(){
 (function(){ const _st=setTheme; setTheme=function(t){ _st.apply(this,arguments); savePrefs({theme:t}); }; })();
 (function(){ const _sl=syncLogin; syncLogin=function(){ const r=_sl.apply(this,arguments); if(!ME) PREFFOR=null; else setTimeout(loadPrefs,0); return r; }; })();
 (function(){ const _ld2=load_; load_=function(){ const r=_ld2.apply(this,arguments); setTimeout(loadPrefs,0); return r; }; })();
+
+/* =====================================================================================
+   HOLIDAY THEMES (dev) — Thanksgiving, Christmas, New Year's. Each turns on by date
+   (holiday week, or extended), dresses every screen with an animated scene, and hands
+   back to the team colors after. Settings live under More → Holiday themes.
+   ===================================================================================== */
+const HOLIBASE=((document.currentScript&&document.currentScript.src)||'https://zagaz15-lgtm.github.io/gomypicks/dev/app.js').replace(/app\.js.*$/,'')+'holiday/';
+const HOLI={
+  thx:{name:'Thanksgiving',chip:'Thanksgiving',dark:true,accent:'#E8861A',on:'#1F1206',top:'#3B1A0B',
+       sky:'linear-gradient(180deg,#3B1A0B 0%,#6B2C10 45%,#A2481A 100%)',swatch:'linear-gradient(160deg,#4A2511,#E8861A)'},
+  xmas:{name:'Christmas',chip:'Christmas',accent:'#D62D20',accentN:'#EF4B3F',on:'#FFFFFF',top:'#050E1E',topD:'#8FB0C8',
+       sky:'linear-gradient(180deg,#050E1E 0%,#0B2238 45%,#1B3E52 75%,#2C5366 100%)',skyD:'linear-gradient(180deg,#8FB0C8 0%,#BCD3E2 40%,#E3EDF4 75%,#F4F8FB 100%)',
+       swatch:'linear-gradient(160deg,#0B3B2C,#D62D20)'},
+  nye:{name:'New Year’s',chip:'New Year’s',dark:true,accent:'#E2B33C',on:'#14110A',top:'#03040F',
+       sky:'linear-gradient(180deg,#03040F 0%,#0B0F2E 50%,#1C1F4A 100%)',swatch:'linear-gradient(160deg,#0B0F2E,#E2B33C)'}};
+const HOLIKEYS=['thx','xmas','nye'];
+// each holiday's dates: [holiday week], [extended]
+function thanksgivingDay(y){ const d=new Date(y,10,1); const first=(4-d.getDay()+7)%7; return new Date(y,10,1+first+21); }
+function holiRanges(key,now){
+  const y=now.getFullYear(), day=(Y,M,D)=>new Date(Y,M,D), end=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate(),23,59,59);
+  if(key==='thx'){ const t=thanksgivingDay(y); return {week:[day(y,10,t.getDate()-3),end(day(y,10,t.getDate()+3))],ext:[day(y,10,1),end(day(y,10,t.getDate()+3))]}; }
+  if(key==='xmas') return {week:[day(y,11,20),end(day(y,11,27))],ext:[day(y,11,1),end(day(y,11,27))]};
+  const yy=now.getMonth()===11?y:y-1;           // New Year's runs from Dec 28 into the new year
+  return {week:[day(yy,11,28),end(day(yy+1,0,4))],ext:[day(yy,11,28),end(day(yy+1,1,15))]};   // extended: through the end of the season
+}
+const fmtD=d=>d.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'}), fmtS=d=>d.toLocaleDateString([], {month:'short',day:'numeric'});
+let HOLIPREF={on:true,thx:'week',xmas:'ext',nye:'week'}, HOLIPREV='';
+try{ const s=JSON.parse(localStorage.getItem('gmpHoli')||'null'); if(s) HOLIPREF=Object.assign(HOLIPREF,s); HOLIPREV=localStorage.getItem('gmpHoliPrev')||''; }catch(e){}
+const holiCode=()=>[HOLIPREF.on?1:0,HOLIPREF.thx,HOLIPREF.xmas,HOLIPREF.nye].join('|');
+function holiFromCode(c){ const p=String(c||'').split('|'); if(p.length!==4) return false; HOLIPREF={on:p[0]==='1',thx:p[1],xmas:p[2],nye:p[3]}; try{ localStorage.setItem('gmpHoli',JSON.stringify(HOLIPREF)); }catch(e){} return true; }
+function activeHoliday(){
+  if(HOLIPREV) return HOLIPREV==='none'?null:HOLIPREV;
+  if(!HOLIPREF.on) return null; const now=new Date();
+  for(const k of HOLIKEYS){ const m=HOLIPREF[k]; if(m!=='week'&&m!=='ext') continue; const r=holiRanges(k,now)[m]; if(now>=r[0]&&now<=r[1]) return k; }
+  return null; }
+function holiDark(k){ return !!(k&&(HOLI[k].dark||isDark())); }
+
+/* ---- scene pieces ---- */
+function holiRand(seed){ let s=seed; return ()=>{ s=(s*16807)%2147483647; return (s-1)/2147483646; }; }
+function holiStars(n,maxTop,seed){ const r=holiRand(seed); let h=''; for(let i=0;i<n;i++) h+=`<i class="hstar" style="left:${(r()*100).toFixed(1)}%;top:${(r()*maxTop).toFixed(1)}%;animation-duration:${(2+r()*3).toFixed(1)}s;animation-delay:${(-r()*5).toFixed(1)}s"></i>`; return h; }
+function holiSnow(n,seed){ const r=holiRand(seed); let h=''; for(let i=0;i<n;i++){ const s=[2,3,3,4,5,6][Math.floor(r()*6)];
+  h+=`<i class="hsnow" style="left:${(r()*100).toFixed(1)}%;width:${s}px;height:${s}px;opacity:${(.5+r()*.45).toFixed(2)};--dx:${Math.round(r()*60-30)}px;animation-duration:${(r()*9+7)*(6/(s+2))|0}s;animation-delay:${(-r()*16).toFixed(1)}s"></i>`; } return h; }
+const LEAFP=['<path d="M12 2l2 4 4-1-1 4 4 2-4 2 1 4-4-1-2 4-2-4-4 1 1-4-4-2 4-2-1-4 4 1z"/><path d="M12 9v13" stroke="#4A2511" stroke-width="1.1" fill="none"/>',
+  '<path d="M12 2c2 2 1 4 3 4s3-2 4 0-1 3 0 4 3 1 2 3-3 0-3 2 1 3-1 4-3-1-4 1-1 3-2 1 0-3-2-3-3 1-3-1 2-2 1-3-3-1-2-3 3 0 3-2-2-3 0-4 2 1 3-1 0-3 2-4z"/><path d="M12 8v14" stroke="#4A2511" stroke-width="1.1" fill="none"/>'];
+function holiLeaves(n,seed){ const r=holiRand(seed), C=['#E8861A','#C8471B','#F2B33D','#9C3D14','#D9661F','#B5551A']; let h='';
+  for(let i=0;i<n;i++){ const s=[18,22,26,30,34][Math.floor(r()*5)], d=(9+r()*8).toFixed(1), dl=(-r()*17).toFixed(1);
+    h+=`<i class="hleafw" style="left:${(r()*100).toFixed(1)}%;animation-duration:${(d/3).toFixed(1)}s;animation-delay:${dl}s"><svg class="hleaf" width="${s}" height="${s}" viewBox="0 0 24 24" fill="${C[Math.floor(r()*C.length)]}" style="--dx:${Math.round(r()*120-60)}px;--rot:${(r()<.5?-1:1)*Math.round(300+r()*420)}deg;animation-duration:${d}s;animation-delay:${dl}s">${LEAFP[Math.floor(r()*2)]}</svg></i>`; }
+  return h; }
+function holiFireworks(){ const F=[[23,14,'#F6D77A',60,4.2,0,.62],[77,11,'#FF7AB6',52,4.8,-1.6,.66],[51,27,'#7FD4FF',46,3.9,-2.6,.5],[15,39,'#B48CFF',40,5.2,-3.4,.4],[85,36,'#F6D77A',44,4.5,-.8,.45],[46,7,'#FFFFFF',36,5.6,-4.2,.7]];
+  return F.map(([x,y,c,R,d,dl,h])=>{ let rays=''; for(let a=0;a<16;a++){ const t=a*Math.PI/8, cs=Math.cos(t), sn=Math.sin(t);
+      rays+=`<line x1="${(R*.25*cs).toFixed(1)}" y1="${(R*.25*sn).toFixed(1)}" x2="${(R*cs).toFixed(1)}" y2="${(R*sn).toFixed(1)}" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/><circle cx="${(R*1.08*cs).toFixed(1)}" cy="${(R*1.08*sn).toFixed(1)}" r="2.2" fill="${c}"/>`; }
+    return `<div class="hfw" style="left:${x}%;top:${y}%"><i class="hrocket" style="--h:${h*100}vh;animation-duration:${d}s;animation-delay:${dl}s"></i><svg class="hburst" width="${2*R+12}" height="${2*R+12}" viewBox="${-R-6} ${-R-6} ${2*R+12} ${2*R+12}" style="left:${-R-6}px;top:${-R-6}px;animation-duration:${d}s;animation-delay:${dl}s">${rays}</svg></div>`; }).join(''); }
+// a strand of multi-colored bulbs; width in px, or fills its box when width is null
+function holiLights(cls){ const n=24, step=26, C=['#FF4D4D','#FFD84D','#4DFF88','#4DB8FF']; let cord='M0 4 ', b='';
+  for(let i=0;i<n;i++){ cord+=`Q ${i*step+step/2} 18 ${(i+1)*step} 4 `;
+    b+=`<i class="hbulb" style="left:${i*step+step/2-4.5}px;background:${C[i%4]};color:${C[i%4]};animation-duration:${(2.4+(i%3)*.5).toFixed(1)}s;animation-delay:${(-(i*.37)%2.4).toFixed(2)}s"></i>`; }
+  return `<div class="hlights ${cls}" aria-hidden="true"><svg width="${n*step}" height="30" viewBox="0 0 ${n*step} 30"><path d="${cord}" fill="none" stroke="#0A2A1F" stroke-width="2"/></svg>${b}</div>`; }
+function holiScene(k,dark){
+  if(k==='thx') return holiLeaves(22,11)+'<i class="hglow"></i>';
+  if(k==='xmas') return (dark?holiStars(30,40,3):'')+`<i class="hforest" style="background-image:url('${HOLIBASE}forest-${dark?'night':'day'}.svg')"></i>`+holiSnow(dark?70:60,9);
+  if(k==='nye') return holiStars(40,60,5)+holiFireworks()+`<i class="hcity" style="background-image:url('${HOLIBASE}city.svg')"></i>`;
+  return ''; }
+
+/* ---- turn the theme on/off ---- */
+let HOLINOW=null, HOLIDRAWN='';
+function applyHoliday(){
+  const k=activeHoliday(), root=document.documentElement, dark=holiDark(k), sig=k?k+(dark?'N':'D'):'';
+  HOLINOW=k;
+  HOLIKEYS.forEach(x=>root.classList.toggle('holi-'+x,x===k));
+  root.classList.toggle('holi',!!k); root.classList.toggle('holi-dark',!!k&&dark); root.classList.toggle('holi-day',!!k&&!dark);
+  let fx=document.getElementById('holifx');
+  if(!k){ if(fx) fx.remove(); document.querySelectorAll('.hlights').forEach(e=>e.remove()); HOLIDRAWN=''; return; }
+  const H=HOLI[k], rs=root.style;
+  rs.setProperty('--holisky',dark||!H.skyD?H.sky:H.skyD);
+  rs.setProperty('--accent',k==='xmas'&&dark?H.accentN:H.accent); rs.setProperty('--accentInk',k==='xmas'?(dark?'#FF8A80':'#B42318'):H.accent);
+  rs.setProperty('--navy',k==='xmas'?(dark?'#FF8A80':'#B42318'):H.accent); rs.setProperty('--onAccent',H.on);
+  if(!fx){ fx=document.createElement('div'); fx.id='holifx'; fx.setAttribute('aria-hidden','true'); document.body.insertBefore(fx,document.body.firstChild); }
+  if(HOLIDRAWN!==sig){ fx.innerHTML=holiScene(k,dark); HOLIDRAWN=sig; }
+  // lights: along the top of the header and the tab bar (Christmas)
+  const hd=document.querySelector('header'), tb=document.querySelector('header .tabs');
+  document.querySelectorAll('.hlights').forEach(e=>e.remove());
+  if(k==='xmas'){ if(hd) hd.insertAdjacentHTML('afterbegin',holiLights('htop')); if(tb) tb.insertAdjacentHTML('afterbegin',holiLights('hnav')); }
+  try{ if(window.top!==window) window.top.postMessage({pickemHead:dark||!H.topD?H.top:H.topD,turfA:H.top,turfB:H.top},'*'); }catch(e){}
+}
+// holidays take over from the team colors while they're on
+(function(){ const _aa=applyAccent; applyAccent=function(){
+  if(activeHoliday()){ const r=document.documentElement.style;
+    ['--bg','--head','--line','--card','--chip','--band','--bandAlt','--thead','--stripeA','--stripeB'].forEach(v=>r.removeProperty(v));
+    document.documentElement.classList.remove('teamed'); applyHoliday(); return; }
+  ['--holisky'].forEach(v=>document.documentElement.style.removeProperty(v));
+  applyHoliday(); return _aa.apply(this,arguments); }; })();
+setInterval(()=>{ if(activeHoliday()!==HOLINOW) applyAccent(); },60000);   // midnight rollover
+
+/* ---- Home: holiday art and greeting ---- */
+function holiHomeArt(k){
+  if(k==='xmas') return `<img class="hart hsleigh" src="${HOLIBASE}sleigh.png" alt="Santa and his sleigh">`+`<div class="hbandsnow" aria-hidden="true">${holiSnow(40,21)}</div>`;
+  if(k==='thx') return `<img class="hart hturkey" src="${HOLIBASE}thanksgiving.png" alt="Happy Thanksgiving">`;
+  if(k==='nye'){ const n=new Date(), y=n.getMonth()===11?n.getFullYear()+1:n.getFullYear(); return `<div class="hart hyear">${y}</div>`; }
+  return ''; }
+function holiGreet(k,first){ const nm=first?', '+esc(first):'';
+  return k==='xmas'?`Merry Christmas${nm}.`:k==='thx'?`Happy Thanksgiving${nm}.`:k==='nye'?`Happy New Year${nm}.`:''; }
+(function(){ const _hh=homeHero; homeHero=function(){ let h=_hh.apply(this,arguments); const k=HOLINOW; if(!k||!h) return h;
+  const first=((D.bookies||[]).find(b=>b.name===ME)||{}).first||ME;
+  h=h.replace('<div class="hband">','<div class="hband">'+holiHomeArt(k));
+  h=h.replace(/<h2 class="hh1">([^<]*)<\/h2>/,(m,t)=>`<h2 class="hh1">${holiGreet(k,ME?first:'')} ${t.replace(/^Hey [^,]*, /,'').replace(/^./,c=>c.toUpperCase())}</h2>`);
+  return h; }; })();
+
+/* ---- More → Holiday themes ---- */
+MI.holi='<path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/><circle cx="12" cy="12" r="3"/>';
+(function(){ const _dm=drawMore; drawMore=function(){ _dm.apply(this,arguments); const el=document.getElementById('morebody'); if(!el) return;
+  const k=activeHoliday(), row=moreRow('holi','Holiday themes',k?HOLI[k].name+' theme is on'+(HOLIPREV?' (preview)':''):HOLIPREF.on?'Thanksgiving, Christmas, New Year’s':'Off','drawHolidays()');
+  const lists=el.querySelectorAll('.mlist'); if(lists.length) lists[0].insertAdjacentHTML('beforeend',row); }; })();
+function setHoliPref(p){ Object.assign(HOLIPREF,p); try{ localStorage.setItem('gmpHoli',JSON.stringify(HOLIPREF)); }catch(e){} savePrefs({holiday:holiCode()}); applyAccent(); render(); drawHolidays(); }
+function setHoliPreview(k){ HOLIPREV=k; try{ k?localStorage.setItem('gmpHoliPrev',k):localStorage.removeItem('gmpHoliPrev'); }catch(e){} applyAccent(); render(); drawHolidays(); }
+function drawHolidays(){
+  const el=document.getElementById('morebody'); if(!el) return; const now=new Date();
+  const modes=[['off','Off'],['week','Holiday week'],['ext','Extended']];
+  el.innerHTML=`<button class="mback" onclick="drawMore()">‹ More</button><h3 style="margin:6px 4px 2px">Holiday themes</h3>
+    <div class="muted" style="font-size:13px;margin:0 4px 12px">The app dresses up for each holiday, then goes back to your team colors. Pick how long each one stays on.</div>
+    <div class="hset hsw"><div><b>Holiday themes</b><i>Saved to your account, like team colors</i></div><button role="switch" aria-checked="${HOLIPREF.on}" aria-label="Holiday themes" class="hswitch${HOLIPREF.on?' on':''}" onclick="setHoliPref({on:${!HOLIPREF.on}})"><span></span></button></div>`+
+    HOLIKEYS.map(k=>{ const r=holiRanges(k,now), H=HOLI[k];
+      return `<div class="hset${HOLIPREF.on?'':' dim'}"><div class="hsrow"><span class="hswatch" style="background:${H.swatch}"></span><div><b>${H.name}</b><i>Holiday week: ${fmtD(r.week[0])} – ${fmtD(r.week[1])}</i><i>Extended: ${fmtS(r.ext[0])} – ${k==='nye'?'end of the season':fmtS(r.ext[1])}</i></div></div>
+        <div class="seg hseg">${modes.map(([m,l])=>`<button class="${HOLIPREF[k]===m?'on':''}" ${HOLIPREF.on?'':'disabled'} onclick="setHoliPref({${k}:'${m}'})">${l}</button>`).join('')}</div></div>`; }).join('')+
+    `<div class="mlab">Preview on this phone</div><div class="seg hseg hprev">${[['','By date'],['thx','Thanksgiving'],['xmas','Christmas'],['nye','New Year’s'],['none','None']].map(([k,l])=>`<button class="${HOLIPREV===k?'on':''}" onclick="setHoliPreview('${k}')">${l}</button>`).join('')}</div>
+    <div class="muted" style="font-size:12px;margin:6px 4px 0">Preview shows a theme now without changing your dates. “By date” goes back to normal.</div>`; }
+// prefs: the holiday setting rides along with team colors and Day/Night
+(function(){ const _lp=loadPrefs; loadPrefs=function(){ if(!ME||!MYPIN||PREFFOR===ME) return _lp.apply(this,arguments); const who=ME, r=_lp.apply(this,arguments);
+  try{ google.script.run.withSuccessHandler(j=>{ if(ME!==who) return; let p={}; try{ p=JSON.parse(j)||{}; }catch(e){}
+      if(p.holiday){ if(holiFromCode(p.holiday)){ applyAccent(); render(); } } else if(localStorage.getItem('gmpHoli')) savePrefs({holiday:holiCode()}); }).withFailureHandler(()=>{}).getMyPrefs(who,MYPIN); }catch(e){}
+  return r; }; })();
+try{ applyAccent(); }catch(e){}
